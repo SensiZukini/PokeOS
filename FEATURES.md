@@ -1,0 +1,20 @@
+# Features
+
+## In the release UI (all functional, host-tested; device-untested)
+| Feature | Notes |
+|---|---|
+| Home | Continue last game, section tiles with live counts |
+| Adventures | Library scan of the three stock ROM folders, grouped Kanto/Johto/Hoenn; launches via stock emulators |
+| Game details | Header check, save path, capability manifest per game |
+| PICO HOME | 8+ boxes × 30 (auto-grows), browse HOME and any readable Gen III save (Y), summary (A), deposit/withdraw (X) with confirmation, backup and verification |
+| Summary | Info / Stats (computed stats, IVs, EVs, nature) / Moves (PP) |
+| Pokédex | National #001–386, caught/seen merged from all readable Gen III saves and HOME, entry with types, base stats, abilities, growth, egg groups, gender ratio, catch rate |
+| Trainer | Card per Gen III save: name, ID, play time, dex counts, PC count, party |
+| Settings | 9 original themes, Save writes (off by default, confirmation), spoiler-free Pokédex, export diagnostics, About/licenses |
+| Recovery | Interrupted transfers completed or rolled back at next PICO HOME open |
+| pokecore-cli | identify, inspect, deposit, withdraw, recover, home-list, vault-list, demo |
+
+## Not in the UI (candidates; see ROADMAP.md)
+LiveLink, PokéStudio desktop app, Gen I/II save adapters, Japanese UI text,
+sprite/art import, Vault browser/restore UI (CLI only), theme editor,
+regional fan games, battle/trade features, cloud sync.

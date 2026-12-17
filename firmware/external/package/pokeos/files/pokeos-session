@@ -1,0 +1,34 @@
+#!/bin/sh
+# PokéOS session: runs the launcher; when it exits with status 10 it has
+# written a launch request, so run the stock FunKey-OS emulator launcher
+# for that game and come back to PokéOS afterwards.
+# Started by /usr/local/sbin/frontend when the frontend is "pokeos".
+
+DATA="${POKEOS_DATA:-/mnt/PokeOS}"
+export POKEOS_DATA="$DATA"
+export POKEOS_ROMS="${POKEOS_ROMS:-/mnt}"
+REQ="$DATA/launch.req"
+LAUNCHERS=/usr/games/launchers
+
+mkdir -p "$DATA"
+while true; do
+    rm -f "$REQ"
+    /usr/bin/pokeos &
+    pid record $!
+    wait $!
+    rc=$?
+    pid erase
+    [ $rc -eq 10 ] && [ -f "$REQ" ] || exit $rc
+
+    core=$(sed -n 's/^core=//p' "$REQ" | head -1)
+    rom=$(sed -n 's/^rom=//p' "$REQ" | head -1)
+    rm -f "$REQ"
+    [ -f "$rom" ] || continue
+    case "$core" in
+        gpsp)     "$LAUNCHERS/gba_launch_gpsp.sh" "$rom" ;;
+        gambatte) "$LAUNCHERS/gb_launch.sh" "$rom" ;;
+        *)        echo "pokeos-session: unknown core '$core'" >&2 ;;
+    esac
+    termfix_all >/dev/null 2>&1
+    [ -f /run/rebooting ] && exit 0
+done

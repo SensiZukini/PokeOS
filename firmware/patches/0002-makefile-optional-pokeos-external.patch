@@ -1,0 +1,11 @@
+--- a/Makefile
++++ b/Makefile
+@@ -55,7 +55,7 @@
+ 	@$(call MESSAGE,"Making fun in Recovery")
+ 	@$(BRMAKE) BR2_EXTERNAL=../Recovery O=../Recovery/output
+ 	@$(call MESSAGE,"Making fun in FunKey")
+-	@$(BRMAKE) BR2_EXTERNAL=../FunKey O=../FunKey/output
++	@$(BRMAKE) BR2_EXTERNAL=../FunKey$(if $(POKEOS_EXTERNAL),:$(POKEOS_EXTERNAL)) O=../FunKey/output
+ 
+ sdk: buildroot SDK/output/.config
+ 	@$(call MESSAGE,"Making FunKey SDK")

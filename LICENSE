@@ -1,0 +1,17 @@
+PokéOS — project license: NOT YET CHOSEN
+
+The owner of this repository has not yet selected a license for the
+PokéOS source code. Until a license is chosen (see DECISIONS.md, D-010),
+all rights to the original PokéOS code, themes and glyph art are reserved
+by the repository owner.
+
+Third-party components keep their own licenses; see LICENSES/ and
+DATA_PROVENANCE.md:
+  - Spleen bitmap fonts (BSD-2-Clause)            LICENSES/Spleen-BSD-2-Clause.txt
+  - PokeAPI-derived species/move/ability names     LICENSES/PokeAPI-BSD-3-Clause.txt
+  - FunKey-OS / Buildroot / Linux (firmware build, separate works, GPL-2.0
+    and others) are fetched at build time and are not part of this repository.
+
+PokéOS is an unofficial fan project. It is not affiliated with Nintendo,
+Game Freak, Creatures Inc. or The Pokémon Company. It contains no game
+ROMs, BIOS files or copyrighted game artwork.

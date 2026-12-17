@@ -1,0 +1,6 @@
+config BR2_PACKAGE_POKEOS
+	bool "pokeos"
+	select BR2_PACKAGE_SDL
+	help
+	  PokéOS: Pokémon-focused launcher, PICO HOME storage and
+	  PokéCore save tools for the Anbernic RG Nano.

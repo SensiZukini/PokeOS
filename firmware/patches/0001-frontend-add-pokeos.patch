@@ -1,0 +1,40 @@
+diff -ruN a/FunKey/board/funkey/rootfs-overlay/usr/local/sbin/frontend b/FunKey/board/funkey/rootfs-overlay/usr/local/sbin/frontend
+--- a/FunKey/board/funkey/rootfs-overlay/usr/local/sbin/frontend
++++ b/FunKey/board/funkey/rootfs-overlay/usr/local/sbin/frontend
+@@ -8,7 +8,7 @@
+ FRONTEND_FILE="$HOME/.frontend"
+ PREVENT_LAUNCHER_FILE="/mnt/prevent_launcher"
+ DISABLE_FRONTEND_FILE="/mnt/disable_frontend"
+-DEFAULT_FRONTEND=retrofe
++DEFAULT_FRONTEND=pokeos
+ LOCK_FILE="/var/lock/frontend.lock"
+ REBOOTING_FILE="/run/rebooting"
+ LAST_OPK_FILE="/mnt/last_opk"
+@@ -27,7 +27,7 @@
+ usage() {
+     >&2 echo "Usage: ${SELF} init"
+     >&2 echo "       ${SELF} get"
+-    >&2 echo "       ${SELF} set gmenu2x|retrofe|none"
++    >&2 echo "       ${SELF} set pokeos|gmenu2x|retrofe|none"
+     exit 1
+ }
+ 
+@@ -89,13 +89,17 @@
+ 			    "${frontend}"&
+ 			    ;;
+ 
++			pokeos)
++			    /usr/bin/pokeos-session&
++			    ;;
++
+ 			none)
+ 			    echo "no frontend" 
+ 			    sleep 5
+ 			    ;;
+ 
+ 			*)
+-			    DEFAULT_FRONTEND=retrofe
++			    DEFAULT_FRONTEND=pokeos
+ 			    echo "Unrecognized frontend: $frontend, setting $DEFAULT_FRONTEND"
+ 			    set_frontend "${DEFAULT_FRONTEND}"
+ 			    ;;
