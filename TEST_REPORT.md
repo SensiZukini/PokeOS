@@ -45,7 +45,11 @@ the device.
 |---|---|---|---|
 | Upstream baseline (DrUm78 rg_nano @384286a5, unmodified sources) | built, `make image` exit 0 | 472,907,776 B (451 MiB); MBR: p1 100 MiB @2048, p2 350 MiB @206848 | `44ec99a3301d02ffb1596b5ffe20ba878facf5d0b752dba2ed58960bd4b74208` |
 | PokéOS (`firmware/build.sh pokeos`, commit ad46a9a + build fixes; Gen II, no Gen I) | built, exit 0 (superseded) | 472,907,776 B | `6edf87ae9623e1c272b7676d392adb5626e9c4d17c43e86485c7fc7feefeac87` |
-| PokéOS (`firmware/build.sh pokeos`, commit 792e357: Gen I + Gen II read-only) | built, exit 0 | 472,907,776 B | `39fba242153ed19f2e64a4228d8f735e605adf6ad58ba39b9104097d81966bee` |
+| PokéOS (`firmware/build.sh pokeos`, commit 792e357: Gen I + Gen II read-only) | built, exit 0 (superseded) | 472,907,776 B | `39fba242153ed19f2e64a4228d8f735e605adf6ad58ba39b9104097d81966bee` |
+| PokéOS (`firmware/build.sh pokeos`, commit 286ec7a: + duplicate-guard fix, sps-extract) | built, exit 0; binary in image = target build, `--version` OK under qemu-arm | 472,907,776 B | `79a0b9997c3ea31570ef0028533014616dd13a344210b8311f38273fe526554c` |
+
+Images are not bit-reproducible (filesystem timestamps differ per build);
+compare the `pokeos` binary instead.
 
 Download workarounds used (network restrictions of the dev container only):
 HTTPS mirrors, `git archive` tarballs for GitHub `/archive/` URLs, openal
