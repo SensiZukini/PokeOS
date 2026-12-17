@@ -19,7 +19,7 @@ there unless the owner asks.
 | ARM build (FunKey SDK) | builds; core tests pass under qemu-arm | `make arm`, `make arm-test` |
 | Upstream baseline image | **built** (451 MiB, sha256 in TEST_REPORT §5) | `make image` exit 0 |
 | PokéOS image | **built** with `firmware/build.sh pokeos` from commit 36dfe8a (Gen I/II/III transfers, Time Capsule conversion); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
-| Real RG Nano | **never booted / never run** | – |
+| Real RG Nano | owner booted image 36dfe8a: PokéOS UI works, games did not launch (B-021, missing emulator cores — fixed, re-test pending) | TEST_REPORT §7 |
 | Real saves | host only, owner-supplied, not in git: English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed, LeafGreen all read; all boxed Pokémon round-tripped through HOME byte-identically; Red ↔ Gold/Silver/Crystal/Blue/Yellow cross transfers OK (B-016–B-019 fixed). Non-English not yet | TEST_REPORT §6 |
 
 ## Dev-container specifics (not in the repo)
@@ -41,6 +41,10 @@ there unless the owner asks.
   xfonts-shinonome` + `dpkg -x` into the scratchpad (see BUILD.md).
 
 ## Exact next tasks
+0. Owner re-test of the image with emulator cores: launch a GB, GBC and GBA
+   game, play, save in-game, quit back to PokéOS, check the save shows the
+   new data in PICO HOME. If a launch fails, PokéOS now shows the reason;
+   picoarch logs nothing by default.
 1. Device test session with the user (they write the image to an SD card
    themselves; never do it for them). Test plan: boot to PokéOS; every key;
    launch a GBA and a GB/GBC game and return; battery indicator; power-off

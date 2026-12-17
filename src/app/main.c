@@ -6,6 +6,7 @@
  *       script runs the emulator and then restarts the launcher. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "app/app.h"
@@ -35,6 +36,25 @@ int main(int argc, char **argv) {
     if (plat_init(scale) != 0) return 1;
     static app_t app;   /* large: keep off the stack */
     app_init(&app, data, dirs, 3, home);
+    {   /* A failed launch leaves a one-line reason from pokeos-session. */
+        char errp[700];
+        snprintf(errp, sizeof errp, "%s/launch.err", data);
+        uint8_t *eb = NULL;
+        size_t el = 0;
+        if (pk_read_file(errp, &eb, &el, 512) == 0) {
+            char msg[160];
+            size_t n = el < sizeof msg - 1 ? el : sizeof msg - 1;
+            memcpy(msg, eb, n);
+            while (n && (msg[n - 1] == '\n' || msg[n - 1] == '\r')) n--;
+            msg[n] = 0;
+            if (n) {
+                pk_log("launch failed: %s", msg);
+                app_toast(&app, msg, true);
+            }
+            free(eb);
+            remove(errp);
+        }
+    }
     while (!app.quit && !app.launch_rom[0]) {
         app_tick(&app, plat_ticks());
         if (app.dirty) { app_draw(&app); plat_present(&app.fb); }

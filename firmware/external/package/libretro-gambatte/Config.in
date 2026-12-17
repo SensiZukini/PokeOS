@@ -1,0 +1,7 @@
+config BR2_PACKAGE_LIBRETRO_GAMBATTE
+	bool "libretro-gambatte"
+	depends on BR2_INSTALL_LIBSTDCPP
+	help
+	  Gambatte Game Boy / Game Boy Color libretro core, installed as
+	  /usr/games/gambatte_libretro.so for the stock gb_launch.sh
+	  (picoarch). Patches from DrUm78/picoarch.

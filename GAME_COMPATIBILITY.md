@@ -11,8 +11,9 @@ Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed, LeafGreen — all read
 completely; every boxed Pokémon in them (some had none) survived a PC → HOME → PC round trip byte-identically, and Gen I ↔ Gen II
 cross-game transfers between copies of them succeeded. Everything stays
 Experimental until written saves have been loaded by the real games on the
-device. "Play" means the stock FunKey-OS emulator is
-launched; it has not yet been exercised by PokéOS on a device.
+device. "Play" means picoarch is started with the Gambatte (GB/GBC) or gpSP (GBA)
+core, which the PokéOS image builds itself (the 36dfe8a image lacked them,
+B-021). Launching has not yet been confirmed on a device.
 
 | Games (identified by header) | Core | Play | Trainer / party / boxes / dex (read) | PICO HOME transfers |
 |---|---|---|---|---|

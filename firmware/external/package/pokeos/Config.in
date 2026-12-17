@@ -1,6 +1,8 @@
 config BR2_PACKAGE_POKEOS
 	bool "pokeos"
 	select BR2_PACKAGE_SDL
+	select BR2_PACKAGE_LIBRETRO_GAMBATTE if BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_LIBRETRO_GPSP
 	help
 	  PokéOS: Pokémon-focused launcher, PICO HOME storage and
 	  PokéCore save tools for the Anbernic RG Nano.

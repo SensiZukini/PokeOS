@@ -31,6 +31,13 @@ store read back identically by the x86 build (format is endian-stable).
 `pokeos --version` runs under QEMU. The SDL UI itself was not run under QEMU
 (no display).
 
+Emulator cores (`tools/core_smoke.c`, synthetic ROMs from
+`tools/make_test_roms.py`, run under qemu-arm against the firmware target
+directory): `gambatte_libretro.so` loads the test GB ROM, 120 frames, audio
+produced, 32 KiB battery SRAM exposed; `gpsp_libretro.so` (dynarec, built-in
+open BIOS) loads the test GBA ROM, 120 frames, audio produced. picoarch
+itself (video/input on the device) was not run.
+
 ## 4. UI rendering
 37 screenshots (incl. 5 Gen II and 9 Gen I/II screens, among them a Gen I → HOME → Crystal transfer) rendered by the headless backend from the synthetic demo
 (`tools/render_screenshots.sh`), reviewed visually for clipping/overlap;
@@ -142,4 +149,7 @@ Headless UI on copies: Red → HOME → Gold via the PICO HOME screens. Found:
 B-017, B-018, B-019 (fixed).
 
 ## 7. Real device
-Not performed. Required before any feature can be marked Verified.
+2026-12-17, owner report on image 36dfe8a: PokéOS boots and its screens
+work; **launching any game failed** (black screen, a sound, back to PokéOS).
+Cause B-021 (no emulator cores in the image), fixed in the next image.
+Nothing is Verified yet.

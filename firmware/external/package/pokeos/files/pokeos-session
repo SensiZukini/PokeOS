@@ -8,7 +8,9 @@ DATA="${POKEOS_DATA:-/mnt/PokeOS}"
 export POKEOS_DATA="$DATA"
 export POKEOS_ROMS="${POKEOS_ROMS:-/mnt}"
 REQ="$DATA/launch.req"
+ERR="$DATA/launch.err"
 LAUNCHERS=/usr/games/launchers
+CORES=/usr/games
 
 mkdir -p "$DATA"
 while true; do
@@ -23,12 +25,23 @@ while true; do
     core=$(sed -n 's/^core=//p' "$REQ" | head -1)
     rom=$(sed -n 's/^rom=//p' "$REQ" | head -1)
     rm -f "$REQ"
-    [ -f "$rom" ] || continue
+    if [ ! -f "$rom" ]; then
+        echo "The game file was not found." > "$ERR"
+        continue
+    fi
+    if [ ! -f "$CORES/${core}_libretro.so" ] || ! command -v picoarch >/dev/null 2>&1; then
+        echo "The emulator for this game is missing from the system." > "$ERR"
+        continue
+    fi
+    start=$(date +%s)
     case "$core" in
         gpsp)     "$LAUNCHERS/gba_launch_gpsp.sh" "$rom" ;;
         gambatte) "$LAUNCHERS/gb_launch.sh" "$rom" ;;
-        *)        echo "pokeos-session: unknown core '$core'" >&2 ;;
+        *)        echo "Unknown emulator '$core'." > "$ERR" ;;
     esac
+    # An emulator that quits within 3 s almost certainly failed to start.
+    [ $(( $(date +%s) - start )) -lt 3 ] && [ ! -f "$ERR" ] && \
+        echo "The emulator closed right after starting." > "$ERR"
     termfix_all >/dev/null 2>&1
     [ -f /run/rebooting ] && exit 0
 done

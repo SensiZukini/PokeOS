@@ -1,0 +1,6 @@
+config BR2_PACKAGE_LIBRETRO_GPSP
+	bool "libretro-gpsp"
+	help
+	  gpSP Game Boy Advance libretro core (ARM dynarec), installed as
+	  /usr/games/gpsp_libretro.so for the stock gba_launch_gpsp.sh
+	  (picoarch). Patches from DrUm78/picoarch.
