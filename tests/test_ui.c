@@ -6,6 +6,7 @@
 
 #include "app/app.h"
 #include "app/platform.h"
+#include "core/gen1_synth.h"
 #include "core/gen2_synth.h"
 #include "core/gen3_synth.h"
 #include "core/library.h"
@@ -81,6 +82,35 @@ static void add_crystal(char *save_path, size_t n) {
     static uint8_t img[GEN2_SAVE_SIZE];
     gen2_synth_save_t cfg = {GEN2_GAME_C, "KRIS", 2468, 1, 0, true, false};
     gen2_synth_save(&cfg, party, 2, boxes, occ, img);
+    pk_write_file_atomic(save_path, img, sizeof img);
+}
+
+/* Adds an international Red header stub and a synthetic Red save. */
+static void add_red(char *save_path, size_t n) {
+    uint8_t rom[0x200] = {0};
+    static const uint8_t logo[4] = {0xCE, 0xED, 0x66, 0x66};
+    memcpy(rom + 0x104, logo, 4);
+    memcpy(rom + 0x134, "POKEMON RED", 11);
+    rom[0x14A] = 1;
+    uint8_t x = 0;
+    for (int i = 0x134; i <= 0x14C; i++) x = (uint8_t)(x - rom[i] - 1);
+    rom[0x14D] = x;
+    char p[700];
+    snprintf(p, sizeof p, "%s/Red.gb", roms[2]);
+    pk_write_file_atomic(p, rom, sizeof rom);
+    snprintf(p, sizeof p, "%s/.picoarch/data/gambatte", home);
+    pk_mkdirs(p);
+    snprintf(save_path, n, "%s/.picoarch/data/gambatte/Red.sav", home);
+    static gen1_synth_mon_t boxes[GEN1_BOXES * GEN1_BOX_SLOTS];
+    static bool occ[GEN1_BOXES * GEN1_BOX_SLOTS];
+    boxes[0] = (gen1_synth_mon_t){81, 21, 9, 8, 7, 6, 500, NULL, {33, 84, 0, 0}};      /* Magnemite */
+    boxes[1] = (gen1_synth_mon_t){143, 30, 15, 15, 15, 15, 0, "LAX", {29, 0, 0, 0}};   /* Snorlax */
+    occ[0] = occ[1] = true;
+    const gen1_synth_mon_t party[] = {{6, 40, 15, 14, 13, 12, 9000, NULL, {52, 163, 0, 0}},
+                                      {25, 18, 10, 10, 10, 10, 0, "SPARKY", {84, 45, 0, 0}}};
+    static uint8_t img[GEN1_SAVE_SIZE];
+    gen1_synth_save_t cfg = {"RED", 13579, 0, true, false};
+    gen1_synth_save(&cfg, party, 2, boxes, occ, img);
     pk_write_file_atomic(save_path, img, sizeof img);
 }
 
@@ -232,5 +262,34 @@ int main(void) {
     app_shutdown(&app); plat_quit();
     pk_file_sha1(csav, ca);
     CHECK(memcmp(cb, ca, 20) == 0);
+
+    /* 11. Gen I (Red): read-only browse.  Gen I sorts first in the library,
+     * so Y selects the Red save first. */
+    char rsav[700];
+    uint8_t rb[20], ra[20];
+    add_red(rsav, sizeof rsav);
+    pk_file_sha1(rsav, rb);
+    run("down right a y a right right");
+    CHECK_EQ(app.summary.gen, 1);
+    CHECK_EQ(app.summary.pk1.species, 81);
+    CHECK_EQ(app.summary.pk1.level, 21);
+    CHECK_EQ(app.summary.pk1.type1, 0x17);   /* stored Gen I type: Electric only */
+    CHECK_EQ(app.summary.pk1.type2, 0x17);
+    CHECK(strstr(app.summary.source_label, "Red") != NULL);
+    app_shutdown(&app); plat_quit();
+
+    /* 12. X on a Gen I source never writes, even with writes enabled */
+    run("down right a y right x");
+    CHECK(app.cfg.experimental_writes);
+    CHECK(strstr(app.toast, "Gen I saves are view-only") != NULL);
+    CHECK_EQ(home_count(&app.home), 0);
+    app_shutdown(&app); plat_quit();
+
+    /* 13. trainer cards, Pokédex and game info render with the Gen I save */
+    run("down down a right right b b down down right a right left b down down down a a b b b");
+    CHECK(!app.dlg_open);
+    app_shutdown(&app); plat_quit();
+    pk_file_sha1(rsav, ra);
+    CHECK(memcmp(rb, ra, 20) == 0);
     return t_report("test_ui");
 }

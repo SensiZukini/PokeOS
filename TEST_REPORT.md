@@ -9,27 +9,28 @@ RG Nano yet.** All save data is synthetic.
 |---|---|---|---|
 | test_util | 37 | pass | CRC32, SHA-1 vectors, atomic write, mkdirs, uuid, vault ordering within one second, retention, dedup, damaged-snapshot fallback, side-file restore |
 | test_gen2 | 2122 | pass | Gen II layout tables (backup pieces tile the game data exactly; known party offsets 0x288A/0x2865; box offsets), text codec, item table, stat formula (max Mewtwo 415/318), shiny/gender/Unown rules, Crystal caught data, GS + Crystal load from main and backup copy, active-box precedence, RTC-footer size, wrong-layout/blank/corrupt rejection, damaged box isolation, 400-iteration mutation fuzz |
+| test_gen1 | 213 | pass | Gen I internal-index map (190 entries, each of #1–151 exactly once, round trip), Gen I base stats/types, box offsets and checksum placement, stat formula (max Mewtwo 415/318/358/406, Mew), party/box parsing, current-box precedence over its stale bank copy, uninitialised banks (empty boxes), damaged bank box isolated by its own checksum, main-checksum/party-inconsistency/blank/short rejection, 2000-iteration mutation fuzz |
 | test_gen3 | 864 | pass | data tables, EXP curves, PK3 decrypt/encrypt round-trip (48 PIDs/all substruct orders), shiny, tamper detection, stat formula, EN/JP text codec, E/FRLG/RS detection across 14 sector rotations, slot fallback on corruption, rejection of truncated/blank/both-corrupt saves, rebuild verification, mutation fuzzing |
 | test_home | 47 | pass | deposit/withdraw, preflight (empty, bad checksum, bad egg, duplicates), box rebuild from records, hint mismatch refusal |
 | test_txn | 167 | pass | 26 injected power-loss points (each journal phase of deposit and withdraw, atomic-rename faults 1–6, torn save write); every scenario ends with exactly one copy of the Pokémon, no journal left, no needs_attention |
-| test_rom | 37 | pass | GBA/GB header identification, registry, capability flags, Japanese vs international GSC by destination code, library scan, save resolution, ambiguity flag |
-| test_ui | 29 | pass | glyph coverage of every EN+JP species/move/ability/nature name, Gen II/III item names, both Gen III charmaps, the Gen II charmap and every registry title in all 3 font sizes; scripted UI: backup restore, writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders; Gen II: Crystal box browsed read-only in PICO HOME, summary data, X with writes enabled changes nothing (save SHA-1 unchanged, HOME empty) |
-| **Total** | **3303** | **pass** | |
+| test_rom | 45 | pass | GBA/GB header identification, registry, capability flags, Japanese vs international R/B/Y and GSC by destination code, library scan, save resolution, ambiguity flag |
+| test_ui | 40 | pass | glyph coverage of every EN+JP species/move/ability/nature name, Gen II/III item names, both Gen III charmaps, the Gen II charmap and every registry title in all 3 font sizes; scripted UI: backup restore, writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders; Gen II: Crystal box browsed read-only in PICO HOME, summary data, X with writes enabled changes nothing (save SHA-1 unchanged, HOME empty); Gen I: Red box browsed read-only, summary data incl. stored Gen I types, X refused with writes enabled, trainer/dex/info screens render, save SHA-1 unchanged |
+| **Total** | **3535** | **pass** | |
 
 ## 2. ARM build
 `make arm` with FunKey SDK 2.3.0 (GCC 10.2, musl, armv7-a/neon-vfpv4/hard-float):
-`build/arm/pokeos` 186 KB stripped (text 183 KB, bss 236 KB),
-`build/arm/pokecore-cli` 104 KB. Exit status 0.
+`build/arm/pokeos` 198 KB stripped (text 193 KB, bss 238 KB),
+`build/arm/pokecore-cli` 112 KB. Exit status 0.
 
 ## 3. ARM binaries under QEMU user mode (`make arm-test`, qemu-arm 8.2.2)
-test_util 37, test_gen3 864, test_gen2 2122, test_home 47, test_txn 167,
-test_rom 37 — all pass (3274 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
+test_util 37, test_gen3 864, test_gen2 2122, test_gen1 213, test_home 47,
+test_txn 167, test_rom 45 — all pass (3495 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
 store read back identically by the x86 build (format is endian-stable).
 `pokeos --version` runs under QEMU. The SDL UI itself was not run under QEMU
 (no display).
 
 ## 4. UI rendering
-28 screenshots (incl. 5 Gen II screens) rendered by the headless backend from the synthetic demo
+33 screenshots (incl. 5 Gen II and 5 Gen I screens) rendered by the headless backend from the synthetic demo
 (`tools/render_screenshots.sh`), reviewed visually for clipping/overlap;
 fixed: custom glyph bit alignment, settings help overflow, dialog height,
 grid status line contrast, summary "EXP" line hidden under the footer
@@ -43,7 +44,7 @@ the device.
 | Image | Result | Size | sha256 |
 |---|---|---|---|
 | Upstream baseline (DrUm78 rg_nano @384286a5, unmodified sources) | built, `make image` exit 0 | 472,907,776 B (451 MiB); MBR: p1 100 MiB @2048, p2 350 MiB @206848 | `44ec99a3301d02ffb1596b5ffe20ba878facf5d0b752dba2ed58960bd4b74208` |
-| PokéOS (`firmware/build.sh pokeos`, commit ad46a9a + build fixes) | built, exit 0 | 472,907,776 B | `6edf87ae9623e1c272b7676d392adb5626e9c4d17c43e86485c7fc7feefeac87` |
+| PokéOS (`firmware/build.sh pokeos`, commit ad46a9a + build fixes; **before** the Gen I adapter — not rebuilt since) | built, exit 0 | 472,907,776 B | `6edf87ae9623e1c272b7676d392adb5626e9c4d17c43e86485c7fc7feefeac87` |
 
 Download workarounds used (network restrictions of the dev container only):
 HTTPS mirrors, `git archive` tarballs for GitHub `/archive/` URLs, openal

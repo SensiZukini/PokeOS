@@ -72,13 +72,25 @@ static void t_identify(void) {
     pk_rom_identify(rom, sizeof rom, false, &ri);
     CHECK(ri.entry && ri.entry->gen2_game == GEN2_GAME_GS);
     CHECK_STR(ri.entry->language, "intl");
-    make_gb(rom, "POKEMON RED", 0x00, 0);         /* JP Red: no separate entry */
+    make_gb(rom, "POKEMON RED", 0x00, 0);         /* JP Red: launch only */
     pk_rom_identify(rom, sizeof rom, false, &ri);
     CHECK(ri.entry && ri.entry->generation == 1);
+    CHECK_STR(ri.entry->language, "ja");
+    CHECK(!ri.entry->gen1_save);
+    CHECK_EQ(ri.entry->caps.read_boxes, CAP_UNSUPPORTED);
     make_gb(rom, "POKEMON RED", 0x00, 1);
     pk_rom_identify(rom, sizeof rom, false, &ri);
     CHECK(ri.entry && ri.entry->generation == 1);
-    CHECK_EQ(ri.entry->caps.read_boxes, CAP_UNSUPPORTED);
+    CHECK(ri.entry->gen1_save);
+    CHECK_EQ(ri.entry->caps.read_boxes, CAP_EXPERIMENTAL);
+    CHECK_EQ(ri.entry->caps.write_boxes, CAP_UNSUPPORTED);
+    make_gb(rom, "POKEMON YELLOW", 0x80, 1);
+    pk_rom_identify(rom, sizeof rom, false, &ri);
+    CHECK(ri.entry && ri.entry->gen1_save);
+    CHECK_STR(ri.entry->title, "Pokémon Yellow");
+    make_gb(rom, "POKEMON GREEN", 0x00, 1);       /* no intl Green: falls back */
+    pk_rom_identify(rom, sizeof rom, false, &ri);
+    CHECK(ri.entry && !ri.entry->gen1_save);
     make_gb(rom, "POKEMON REDX", 0x00, 1);  /* longer title: not the official build */
     pk_rom_identify(rom, sizeof rom, false, &ri);
     CHECK(ri.entry == NULL);

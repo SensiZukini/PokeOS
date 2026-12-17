@@ -1,8 +1,9 @@
-/* Trainer cards: one per readable Gen II / Gen III save, plus HOME summary. */
+/* Trainer cards: one per readable Gen I / II / III save, plus HOME summary. */
 #include <stdio.h>
 #include <string.h>
 
 #include "app/app.h"
+#include "data/gen1_data.h"
 #include "data/gen3_data.h"
 
 #include <stdlib.h>
@@ -29,7 +30,7 @@ typedef struct {
     token_t party[6];
     int boxed;
     const char *layout;
-    int badges;          /* Gen II: Johto + Kanto badge count, -1 n/a */
+    int badges;          /* Gen I/II badge count, -1 n/a */
     bool used_backup;
 } card_t;
 static card_t cards[MAX_CARDS];
@@ -98,19 +99,47 @@ static void card_gen2(app_t *a, const lib_game_t *g, card_t *c) {
     free(sv);
 }
 
+static void card_gen1(app_t *a, const lib_game_t *g, card_t *c) {
+    gen1_save_t *sv = malloc(sizeof *sv);
+    if (!sv) { snprintf(c->err, sizeof c->err, "Out of memory."); return; }
+    if (app_load_gen1_save(a, g, sv, c->err, sizeof c->err) == 0) {
+        c->ok = true;
+        gen1_trainer_name(sv, c->name, sizeof c->name);
+        c->tid = sv->tid;
+        c->hours = sv->play_hours;
+        c->minutes = sv->play_minutes;
+        c->owned = sv->dex_owned_count;
+        c->seen = sv->dex_seen_count;
+        c->layout = "R/B/Y";
+        c->badges = popcount8(sv->badges);
+        c->party_n = sv->party_count;
+        for (int p = 0; p < sv->party_count; p++) {
+            int n = sv->party[p].species;
+            c->party[p].national = (uint16_t)n;
+            if (n >= 1 && n <= GEN1_DEX_MAX) {
+                c->party[p].t1 = gen1_species[n].types[0];
+                c->party[p].t2 = gen1_species[n].types[1];
+            }
+        }
+        for (int b = 0; b < GEN1_BOXES; b++) c->boxed += sv->boxes[b].count;
+    }
+    free(sv);
+}
+
 void trainer_enter(app_t *a) {
     ncards = 0;
     cur = 0;
     for (int i = 0; a->lib && i < a->lib->count && ncards < MAX_CARDS; i++) {
         const lib_game_t *g = &a->lib->games[i];
-        bool g3 = game_has_gen3_saves(g), g2 = game_has_gen2_saves(g);
-        if ((!g3 && !g2) || g->rom.entry->caps.read_trainer == CAP_UNSUPPORTED) continue;
+        bool g3 = game_has_gen3_saves(g), g2 = game_has_gen2_saves(g), g1 = game_has_gen1_saves(g);
+        if ((!g3 && !g2 && !g1) || g->rom.entry->caps.read_trainer == CAP_UNSUPPORTED) continue;
         card_t *c = &cards[ncards++];
         memset(c, 0, sizeof *c);
         c->game = i;
-        c->gen = g3 ? 3 : 2;
+        c->gen = g3 ? 3 : g2 ? 2 : 1;
         if (g3) card_gen3(a, g, c);
-        else card_gen2(a, g, c);
+        else if (g2) card_gen2(a, g, c);
+        else card_gen1(a, g, c);
     }
     app_ensure_home(a);
 }
@@ -132,7 +161,7 @@ void trainer_draw(app_t *a) {
         ui_panel(ui, 10, CONTENT_Y + 12, FB_W - 20, 110);
         font_draw(ui->fb, &font_body, 20, CONTENT_Y + 22, "No trainer cards yet", t->text);
         ui_wrap(ui, &font_small, 20, CONTENT_Y + 46, FB_W - 40, 13,
-                "Cards appear for Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen (international releases) once the game has saved at least once.",
+                "Cards appear for Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed and LeafGreen (international releases) once the game has saved at least once.",
                 t->text_dim, 5);
     } else {
         card_t *c = &cards[cur];

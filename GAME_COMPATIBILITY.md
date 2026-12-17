@@ -12,7 +12,8 @@ launched; it has not yet been exercised by PokéOS on a device.
 |---|---|---|---|---|
 | Ruby, Sapphire, Emerald, FireRed, LeafGreen — English (USA/EUR codes `AXVE AXPE AXVP AXPP BPEE BPEP BPRE BPGE BPRP BPGP`) | gpSP | Experimental | Experimental | Experimental (requires Settings › Save writes) |
 | Same games — Japanese, German, French, Italian, Spanish | gpSP | Experimental | Experimental | Not supported |
-| Red, Blue, Yellow (intl), Green (JP) | Gambatte | Experimental | Not supported | Not supported |
+| Red, Blue, Yellow — international (cartridge destination code ≠ Japan) | Gambatte | Experimental | Experimental, **read-only** | Not supported (view only in PICO HOME) |
+| Red, Green, Blue, Yellow — Japanese (destination code Japan) | Gambatte | Experimental | Not supported | Not supported |
 | Gold, Silver, Crystal — international (cartridge destination code ≠ Japan) | Gambatte | Experimental | Experimental, **read-only** | Not supported (view only in PICO HOME) |
 | Gold, Silver, Crystal — Japanese (destination code Japan) | Gambatte | Experimental | Not supported | Not supported |
 
@@ -26,6 +27,15 @@ checksum match (main copy, else the backup copy), so a different layout
 (Japanese, Korean, unknown hacks) is reported as "No valid save found"
 instead of being misread. Accented characters outside the English charmap
 show as "?". PokéOS has no Gen II write path at all.
+
+Gen I notes: Red, Blue and Yellow share one layout (pret/pokered and
+pret/pokeyellow symbol tables — see docs/GEN1_SAVE_LAYOUT.md). There is a
+single copy of the game data, so a save is used only if its checksum
+matches; each PC box in banks 2/3 is checked against its own checksum and
+shown as "damaged" if it fails. Types shown for Gen I Pokémon are the Gen I
+types (e.g. Magnemite is pure Electric). European non-English releases are
+believed to share the layout but are unconfirmed. PokéOS has no Gen I write
+path at all.
 
 Unrecognised ROMs and archives are ignored by the library. ROM hacks keep
 their base game header and are therefore treated as the base game for

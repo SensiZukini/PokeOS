@@ -5,8 +5,8 @@ with games the user supplies; PokéOS bundles none.
 
 | Region | Official games covered | Status |
 |---|---|---|
-| Kanto | Red/Green/Blue/Yellow (GB), FireRed/LeafGreen (GBA) | GB: launch only. FRLG: launch + save read + experimental transfers (EN) |
-| Johto | Gold/Silver/Crystal (GBC) | launch only |
+| Kanto | Red/Green/Blue/Yellow (GB), FireRed/LeafGreen (GBA) | GB (intl R/B/Y): launch + read-only save view; JP GB: launch only. FRLG: launch + save read + experimental transfers (EN) |
+| Johto | Gold/Silver/Crystal (GBC) | intl: launch + read-only save view; JP: launch only |
 | Hoenn | Ruby/Sapphire/Emerald (GBA) | launch + save read + experimental transfers (EN) |
 | Sinnoh, Unova, later | none on RG Nano hardware class | not covered; fan demakes/hacks listed in the spec are unverified research leads and are **not** in the UI |
 

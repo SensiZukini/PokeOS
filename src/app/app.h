@@ -6,6 +6,7 @@
 
 #include "app/input.h"
 #include "core/config.h"
+#include "core/gen1.h"
 #include "core/gen2.h"
 #include "core/gen3.h"
 #include "core/home.h"
@@ -22,9 +23,10 @@ enum {
 /* A Pokémon prepared for display (from a save slot or a HOME record). */
 typedef struct {
     bool present;
-    int gen;               /* 3 (pk valid) or 2 (pk2 valid, read-only) */
+    int gen;               /* 3 (pk valid), 2 (pk2) or 1 (pk1); 1/2 read-only */
     gen3_pk3_t pk;
     gen2_pk2_t pk2;
+    gen1_pk1_t pk1;
     gen2_game_t gen2_game;
     bool from_home;
     home_record_t rec;     /* valid when from_home */
@@ -112,6 +114,9 @@ bool game_has_gen3_saves(const lib_game_t *g);
 /* Gen II (international Gold/Silver/Crystal): read-only. */
 bool game_has_gen2_saves(const lib_game_t *g);
 int app_load_gen2_save(app_t *a, const lib_game_t *g, gen2_save_t *sv, char *err, size_t errlen);
+/* Gen I (international Red/Blue/Yellow): read-only. */
+bool game_has_gen1_saves(const lib_game_t *g);
+int app_load_gen1_save(app_t *a, const lib_game_t *g, gen1_save_t *sv, char *err, size_t errlen);
 /* Item name for display: Gen II or Gen III index space. */
 const char *ui_item_name(int gen, int item);
 /* Localised names (Settings › Japanese names). */

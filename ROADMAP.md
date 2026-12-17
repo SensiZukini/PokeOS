@@ -8,13 +8,13 @@
 | M3 PokéCore Gen III read | RSE/FRLG all languages read | done (synthetic) |
 | M4 PICO HOME writes | journaled deposit/withdraw, vault, recovery | done (synthetic); device + real-save verification pending |
 | M5 LiveLink | not started | – |
-| M6 Gen I/II adapters | read boxes/party/dex | Gen II intl read-only done (synthetic); Gen I not started |
+| M6 Gen I/II adapters | read boxes/party/dex | Gen I and Gen II intl read-only done (synthetic) |
 | M7 PokéStudio | desktop companion around pokecore-cli | not started |
 | M8 Regional fan projects | research + lawful patch workflow | not started |
 | M9 Release | license choice, device QA, signed images | blocked on D-010 + hardware tests |
 
 ## Next concrete steps
-1. Device test plan (needs the user's RG Nano; the user writes the SD card): boot, input map, launch/return, battery reading, power-off during transfer, Gen II browsing.
-2. Real-save verification with the user's own saves (never committed): read-only inspect first (Gen II and Gen III), then Gen III transfers on copies.
+1. Device test plan (needs the user's RG Nano; the user writes the SD card): boot, input map, launch/return, battery reading, power-off during transfer, Gen I/II browsing.
+2. Real-save verification with the user's own saves (never committed): read-only inspect first (Gen I, II and III), then Gen III transfers on copies.
 3. Gen I save adapter (read-only first), from pret/pokered + pokeyellow symbol tables.
-4. Enable JP Gen III writes after text verification; Japanese Gen II layout.
+4. Enable JP Gen III writes after text verification; Japanese Gen I/II layouts.

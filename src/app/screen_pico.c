@@ -1,18 +1,19 @@
 /* PICO HOME: browse HOME storage and Gen III game boxes, move Pokémon
- * between them through the transactional core (core/home.c).  Gen II saves
- * (Gold/Silver/Crystal) can be browsed read-only; they never take part in
- * transfers. */
+ * between them through the transactional core (core/home.c).  Gen I saves
+ * (Red/Blue/Yellow) and Gen II saves (Gold/Silver/Crystal) can be browsed
+ * read-only; they never take part in transfers. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "app/app.h"
 #include "core/util.h"
+#include "data/gen1_data.h"
 #include "data/gen3_data.h"
 
 #define MAX_SRC 32
-static int srcs[MAX_SRC];      /* library indices of Gen II/III games with a save */
-static bool src_g2[MAX_SRC];   /* source is a read-only Gen II save */
+static int srcs[MAX_SRC];      /* library indices of Gen I-III games with a save */
+static int src_gen[MAX_SRC];   /* 3, or 1/2 for a read-only legacy save */
 static int nsrc;
 static int src;                /* 0 = HOME, 1.. = srcs[src-1] */
 static int target;             /* withdraw destination: index into srcs or -1 */
@@ -25,10 +26,14 @@ static bool cell_ok[30];
 static char cell_uuid[30][HOME_UUID_LEN + 1];
 static gen2_save_t *sv2;       /* heap: Gen II save of the current source */
 static gen2_pk2_t cells2[GEN2_BOX_SLOTS];
+static gen1_save_t *sv1;       /* heap: Gen I save of the current source */
+static gen1_pk1_t cells1[GEN1_BOX_SLOTS];
 
-static bool is_g2(void) { return src > 0 && src_g2[src - 1]; }
-static int nslots(void) { return is_g2() ? GEN2_BOX_SLOTS : 30; }
-static int ncols(void) { return is_g2() ? 5 : 6; }
+static bool is_g2(void) { return src > 0 && src_gen[src - 1] == 2; }
+static bool is_g1(void) { return src > 0 && src_gen[src - 1] == 1; }
+static bool legacy(void) { return is_g1() || is_g2(); }
+static int nslots(void) { return legacy() ? 20 : 30; }
+static int ncols(void) { return legacy() ? 5 : 6; }
 
 static const lib_game_t *src_game(app_t *a, int s) { return &a->lib->games[srcs[s - 1]]; }
 
@@ -37,7 +42,12 @@ static void load_cells(app_t *a) {
     memset(cell_ok, 0, sizeof cell_ok);
     memset(cell_uuid, 0, sizeof cell_uuid);
     memset(cells2, 0, sizeof cells2);
-    if (is_g2()) {
+    memset(cells1, 0, sizeof cells1);
+    if (is_g1()) {
+        if (!sv_ok) return;
+        const gen1_box_t *bx = &sv1->boxes[box_game[src - 1]];
+        for (int i = 0; i < bx->count; i++) { cells1[i] = bx->mons[i]; cell_ok[i] = true; }
+    } else if (is_g2()) {
         if (!sv_ok) return;
         const gen2_box_t *bx = &sv2->boxes[box_game[src - 1]];
         for (int i = 0; i < bx->count; i++) { cells2[i] = bx->mons[i]; cell_ok[i] = true; }
@@ -63,7 +73,7 @@ static void load_cells(app_t *a) {
     }
 }
 
-static bool loaded_g2;         /* sv_ok refers to sv2 rather than sv */
+static bool loaded_g2;         /* sv_ok refers to sv1/sv2 rather than sv */
 
 static void free_source(void) {
     if (sv_ok && !loaded_g2) gen3_save_free(&sv);
@@ -74,7 +84,16 @@ static void free_source(void) {
 static void load_source(app_t *a) {
     free_source();
     sv_err[0] = 0;
-    if (is_g2()) {
+    if (is_g1()) {
+        if (!sv1) sv1 = calloc(1, sizeof *sv1);
+        const lib_game_t *g = src_game(a, src);
+        if (!sv1) snprintf(sv_err, sizeof sv_err, "Out of memory.");
+        else if (app_load_gen1_save(a, g, sv1, sv_err, sizeof sv_err) == 0) {
+            sv_ok = true;
+            loaded_g2 = true;
+            if (box_game[src - 1] < 0) box_game[src - 1] = sv1->cur_box;
+        }
+    } else if (is_g2()) {
         if (!sv2) sv2 = calloc(1, sizeof *sv2);
         const lib_game_t *g = src_game(a, src);
         if (!sv2) snprintf(sv_err, sizeof sv_err, "Out of memory.");
@@ -103,9 +122,10 @@ void pico_enter(app_t *a) {
     for (int i = 0; a->lib && i < a->lib->count && nsrc < MAX_SRC; i++) {
         const lib_game_t *g = &a->lib->games[i];
         bool g3 = game_has_gen3_saves(g), g2 = game_has_gen2_saves(g) && g->rom.entry->caps.read_boxes != CAP_UNSUPPORTED;
-        if (!g3 && !g2) continue;
+        bool g1 = game_has_gen1_saves(g) && g->rom.entry->caps.read_boxes != CAP_UNSUPPORTED;
+        if (!g3 && !g2 && !g1) continue;
         if (g3) { n3++; if (first3 < 0) first3 = nsrc; }
-        src_g2[nsrc] = !g3;
+        src_gen[nsrc] = g3 ? 3 : g2 ? 2 : 1;
         srcs[nsrc++] = i;
     }
     for (int i = 0; i < MAX_SRC; i++) box_game[i] = -1;
@@ -119,6 +139,13 @@ static void fill_summary(app_t *a, int i) {
     mon_view_t *m = &a->summary;
     memset(m, 0, sizeof *m);
     m->present = true;
+    if (is_g1()) {
+        m->gen = 1;
+        m->pk1 = cells1[i];
+        snprintf(m->source_label, sizeof m->source_label, "%s · Box %d", src_game(a, src)->rom.entry->title, box_game[src - 1] + 1);
+        a->summary_page = 0;
+        return;
+    }
     if (is_g2()) {
         m->gen = 2;
         m->pk2 = cells2[i];
@@ -254,10 +281,12 @@ void pico_key(app_t *a, int k) {
         free_source();
         free(sv2);
         sv2 = NULL;
+        free(sv1);
+        sv1 = NULL;
         app_pop(a);
         return;
     }
-    int nboxes = src == 0 ? (a->home_ok ? a->home.nboxes : 1) : is_g2() ? GEN2_BOXES : GEN3_BOXES;
+    int nboxes = src == 0 ? (a->home_ok ? a->home.nboxes : 1) : is_g1() ? GEN1_BOXES : is_g2() ? GEN2_BOXES : GEN3_BOXES;
     int *box = src == 0 ? &box_home : &box_game[src - 1];
     int cols = ncols(), n = nslots();
     switch (k) {
@@ -278,7 +307,11 @@ void pico_key(app_t *a, int k) {
         break;
     case KEY_X:
         if (!cell_ok[cur]) break;
-        if (is_g2()) { app_toast(a, "Gen II saves are view-only. Transfers are not supported.", false); break; }
+        if (legacy()) {
+            app_toast(a, is_g1() ? "Gen I saves are view-only. Transfers are not supported."
+                                 : "Gen II saves are view-only. Transfers are not supported.", false);
+            break;
+        }
         if (src == 0) start_withdraw(a);
         else if (sv_ok) start_deposit(a);
         break;
@@ -297,6 +330,17 @@ void pico_draw(app_t *a) {
         else {
             snprintf(title, sizeof title, "HOME · %s", a->home.boxes[box_home].name);
             snprintf(info, sizeof info, "%d/30", home_box_count(&a->home, box_home));
+        }
+    } else if (is_g1()) {
+        const lib_game_t *g = src_game(a, src);
+        if (!sv_ok) { usable = false; snprintf(title, sizeof title, "%s", g->rom.entry->title); }
+        else {
+            char bn[24];
+            int b = box_game[src - 1];
+            gen1_box_name(b, bn, sizeof bn);
+            snprintf(title, sizeof title, "%s · %s", g->rom.entry->title, bn);
+            if (sv1->boxes[b].valid) snprintf(info, sizeof info, "%d/20", sv1->boxes[b].count);
+            else snprintf(info, sizeof info, "damaged");
         }
     } else if (is_g2()) {
         const lib_game_t *g = src_game(a, src);
@@ -327,7 +371,7 @@ void pico_draw(app_t *a) {
     if (usable) font_draw_right(ui->fb, &font_small, FB_W - 28, by + 4, info, t->text_on_accent);
 
     int cols = ncols(), rows = nslots() / cols;
-    int gy = by + 24, cw = 38, ch = is_g2() ? 37 : 30, gx = (FB_W - cols * cw) / 2;
+    int gy = by + 24, cw = 38, ch = legacy() ? 37 : 30, gx = (FB_W - cols * cw) / 2;
     if (!usable) {
         ui_panel(ui, 10, gy + 10, FB_W - 20, 120);
         const char *why = src == 0 ? a->home_error : (sv_err[0] ? sv_err : "Save unreadable");
@@ -340,6 +384,15 @@ void pico_draw(app_t *a) {
             bool f = i == cur;
             if (f) fb_round(ui->fb, x, y, cw, ch, 5, t->focus);
             else fb_round(ui->fb, x + 2, y + 2, cw - 4, ch - 4, 4, t->panel_alt);
+            if (cell_ok[i] && is_g1()) {
+                const gen1_pk1_t *q = &cells1[i];
+                int t1 = 0, t2 = 0;
+                if (q->species >= 1 && q->species <= GEN1_DEX_MAX) {
+                    t1 = gen1_species[q->species].types[0]; t2 = gen1_species[q->species].types[1];
+                }
+                ui_mon_token(ui, x + (cw - 26) / 2, y + (ch - 26) / 2, 26, q->species, t1, t2, false, false, false);
+                continue;
+            }
             if (cell_ok[i] && is_g2()) {
                 const gen2_pk2_t *q = &cells2[i];
                 int t1 = 0, t2 = 0;
@@ -363,7 +416,15 @@ void pico_draw(app_t *a) {
     /* status line: selected mon */
     int sy = gy + rows * ch + 3;
     fb_fill(ui->fb, 0, sy - 1, FB_W, FB_H - FOOTER_H - sy + 1, t->panel_alt);
-    if (usable && cell_ok[cur] && is_g2()) {
+    if (usable && cell_ok[cur] && is_g1()) {
+        const gen1_pk1_t *q = &cells1[cur];
+        char nick[32], l[96];
+        gen1_pk1_nickname(q, nick, sizeof nick);
+        snprintf(l, sizeof l, "%s  Lv%d  %s", nick, q->level, ui_species_name(a, q->species));
+        font_draw_fit(ui->fb, &font_small, 8, sy, FB_W - 16, l, t->text);
+    } else if (usable && is_g1()) {
+        font_draw_fit(ui->fb, &font_small, 8, sy, FB_W - 16, "Gen I save · view only", t->text_dim);
+    } else if (usable && cell_ok[cur] && is_g2()) {
         const gen2_pk2_t *q = &cells2[cur];
         char nick[32], l[96];
         gen2_pk2_nickname(q, nick, sizeof nick);
@@ -388,7 +449,7 @@ void pico_draw(app_t *a) {
     if (src == 0) {
         static const ui_hint_t h[] = {{BTN_A, "View"}, {BTN_X, "To game"}, {BTN_Y, "Source"}, {BTN_B, "Back"}, {0, NULL}};
         ui_footer(ui, h);
-    } else if (is_g2()) {
+    } else if (legacy()) {
         static const ui_hint_t h[] = {{BTN_A, "View"}, {BTN_Y, "Source"}, {BTN_B, "Back"}, {0, NULL}};
         ui_footer(ui, h);
     } else {

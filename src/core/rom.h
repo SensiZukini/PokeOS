@@ -39,6 +39,7 @@ typedef struct {
     const char *core;          /* emulator core: gpsp / gambatte */
     pk_caps_t caps;
     gen2_game_t gen2_game;     /* Gen II save layout, if applicable */
+    bool gen1_save;            /* Gen I (R/B/Y international) save layout */
 } pk_game_entry_t;
 
 typedef struct {

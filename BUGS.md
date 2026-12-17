@@ -15,3 +15,4 @@
 | B-011 | (fixed) Summary › Stats drew the EXP line below the panel, hidden by the footer | fixed |
 | B-012 | Gen II: non-English European saves are expected to share the English layout but only English is confirmed; accented characters outside the English charmap show "?" | open |
 | B-013 | Gen II: Japanese and Korean saves are not supported (rejected by validation, not misread) | by design |
+| B-014 | Gen I: non-English European saves are expected to share the English layout but only English is confirmed; Japanese saves are not supported (rejected by validation) | open / by design |

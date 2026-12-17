@@ -52,7 +52,8 @@ void vault_dialog_result(app_t *a, int action, bool ok) {
     const vault_entry_t *s = &snaps[slist.sel];
     /* 1. snapshot must be a valid save for games PokéCore can parse */
     bool g3 = g->rom.entry->generation == 3, g2 = g->rom.entry->generation == 2 && g->rom.entry->gen2_game != GEN2_GAME_UNKNOWN;
-    if (g3 || g2) {
+    bool g1 = g->rom.entry->generation == 1 && g->rom.entry->gen1_save;
+    if (g3 || g2 || g1) {
         uint8_t *buf; size_t len; char err[160];
         if (pk_read_file(s->path, &buf, &len, 1 << 20) != 0) { app_toast(a, "Backup unreadable; nothing changed.", true); return; }
         int r;
@@ -60,6 +61,10 @@ void vault_dialog_result(app_t *a, int action, bool ok) {
             gen3_save_t sv;
             r = gen3_save_load(&sv, buf, len, g->rom.entry->gen3_game, err, sizeof err);
             if (!r) gen3_save_free(&sv);
+        } else if (g1) {
+            gen1_save_t *sv1 = malloc(sizeof *sv1);
+            r = sv1 ? gen1_save_load(sv1, buf, len, err, sizeof err) : -1;
+            free(sv1);
         } else {
             gen2_save_t *sv2 = malloc(sizeof *sv2);
             r = sv2 ? gen2_save_load(sv2, buf, len, g->rom.entry->gen2_game, err, sizeof err) : -1;

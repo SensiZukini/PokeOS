@@ -12,8 +12,9 @@ there unless the owner asks.
 |---|---|---|
 | PokéCore Gen III (read, all RSE/FRLG) | implemented, synthetic-tested | TEST_REPORT §1, §3 |
 | PokéCore Gen II (read-only, intl Gold/Silver/Crystal) | implemented, synthetic-tested; layout from pret symbol tables | test_gen2, docs/GEN2_SAVE_LAYOUT.md |
+| PokéCore Gen I (read-only, intl Red/Blue/Yellow) | implemented, synthetic-tested; layout from pret symbol tables | test_gen1, docs/GEN1_SAVE_LAYOUT.md |
 | PICO HOME transactions + recovery (Gen III) | implemented, 26 power-loss scenarios pass | test_txn |
-| PokéUI launcher (all screens, EN + JP names, backups/restore, Gen II read-only views) | implemented, host + headless tested | test_ui, docs/screenshots |
+| PokéUI launcher (all screens, EN + JP names, backups/restore, Gen I/II read-only views) | implemented, host + headless tested | test_ui, docs/screenshots |
 | ARM build (FunKey SDK) | builds; core tests pass under qemu-arm | `make arm`, `make arm-test` |
 | Upstream baseline image | **built** (451 MiB, sha256 in TEST_REPORT §5) | `make image` exit 0 |
 | PokéOS image | **built** with `firmware/build.sh pokeos`; binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
@@ -27,22 +28,25 @@ there unless the owner asks.
   `output/.config` files.
 - `/opt/FunKey-sdk -> /opt/FunKey-sdk-2.3.0` symlink and squashfs-tools were
   added for upstream's gmu package.
-- pret/pokecrystal and pret/pokegold were built only to read their `.sym`
-  files; the built ROMs were deleted.
+- pret/pokecrystal, pret/pokegold, pret/pokered and pret/pokeyellow (under
+  `/home/user/upstream/`) were built only to read their `.sym` files; the
+  built ROMs were deleted. `make data POKERED=/home/user/upstream/pokered`
+  regenerates `src/data/gen1_data.c`.
+- Shinonome fonts for `tools/gen_font.py`: `apt-get download
+  xfonts-shinonome` + `dpkg -x` into the scratchpad (see BUILD.md).
 
 ## Exact next tasks
 1. Device test session with the user (they write the image to an SD card
    themselves; never do it for them). Test plan: boot to PokéOS; every key;
    launch a GBA and a GB/GBC game and return; battery indicator; power-off
    from the launcher; power-off during a transfer → recovery on next open;
-   Gen II save browsing on a real Crystal/Gold save.
+   Gen I/II save browsing on real Red/Yellow and Crystal/Gold saves.
 2. Real-save read-only verification with user-provided saves kept out of git
-   (Gen III and Gen II). Only then may capabilities become VERIFIED.
-3. Gen I (Red/Blue/Yellow) read-only adapter, same method (pret/pokered,
-   pokeyellow symbol tables).
-4. Remaining format-truncation warnings in txn.c / vault.c / library.c /
+   (Gen I, II and III; `pokecore-cli inspect1/inspect2/inspect`). Only then
+   may capabilities become VERIFIED.
+3. Remaining format-truncation warnings in txn.c / vault.c / library.c /
    gen3_synth.c (harmless, snprintf-bounded) — tidy.
-5. Roadmap items (ROADMAP.md): fully Japanese UI chrome, LiveLink,
+4. Roadmap items (ROADMAP.md): fully Japanese UI chrome, LiveLink,
    PokéStudio.
 
 ## Open decisions for the user

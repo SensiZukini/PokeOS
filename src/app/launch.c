@@ -67,6 +67,22 @@ int app_load_gen2_save(app_t *a, const lib_game_t *g, gen2_save_t *sv, char *err
     return rc;
 }
 
+bool game_has_gen1_saves(const lib_game_t *g) {
+    return g->rom.entry && g->rom.entry->generation == 1 && g->rom.entry->gen1_save && g->save_path[0];
+}
+
+int app_load_gen1_save(app_t *a, const lib_game_t *g, gen1_save_t *sv, char *err, size_t errlen) {
+    (void)a;
+    memset(sv, 0, sizeof *sv);
+    if (!game_has_gen1_saves(g)) { snprintf(err, errlen, "No save file found for this game yet."); return -1; }
+    uint8_t *buf = NULL;
+    size_t len = 0;
+    if (pk_read_file(g->save_path, &buf, &len, 1 << 20) != 0) { snprintf(err, errlen, "Could not read the save file."); return -1; }
+    int rc = gen1_save_load(sv, buf, len, err, errlen);
+    free(buf);
+    return rc;
+}
+
 const char *ui_item_name(int gen, int item) {
     if (item <= 0) return "None";
     if (gen == 2) return item < 256 && gen2_item_name[item] ? gen2_item_name[item] : "?";

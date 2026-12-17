@@ -35,6 +35,14 @@ static void merge_gen2(const gen2_save_t *sv) {
     n_sources++;
 }
 
+static void merge_gen1(const gen1_save_t *sv) {
+    for (int n = 1; n <= GEN1_DEX_COUNT; n++) {
+        if (gen1_dex_has(sv->dex_owned, n)) state[n] = 2;
+        else if (gen1_dex_has(sv->dex_seen, n) && state[n] < 1) state[n] = 1;
+    }
+    n_sources++;
+}
+
 void dex_enter(app_t *a) {
     memset(state, 0, sizeof state);
     n_sources = 0;
@@ -49,6 +57,10 @@ void dex_enter(app_t *a) {
             gen2_save_t *sv2 = malloc(sizeof *sv2);
             if (sv2 && app_load_gen2_save(a, g, sv2, err, sizeof err) == 0) merge_gen2(sv2);
             free(sv2);
+        } else if (game_has_gen1_saves(g)) {
+            gen1_save_t *sv1 = malloc(sizeof *sv1);
+            if (sv1 && app_load_gen1_save(a, g, sv1, err, sizeof err) == 0) merge_gen1(sv1);
+            free(sv1);
         }
     }
     if (app_ensure_home(a)) {

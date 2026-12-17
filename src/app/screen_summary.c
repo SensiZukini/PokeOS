@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/app.h"
+#include "data/gen1_data.h"
 #include "data/gen3_data.h"
 
 void summary_key(app_t *a, int k) {
@@ -128,7 +129,96 @@ static void summary_draw_gen2(app_t *a) {
     ui_footer(ui, h);
 }
 
+/* Gen I (Red/Blue/Yellow) Pokémon: read-only view.  Gen I has no held
+ * items, gender, shininess, natures or abilities; it has a single Special
+ * stat, DVs (0-15) and Stat Exp.  Types come from Gen I data (e.g. Magnemite
+ * is pure Electric). */
+static void summary_draw_gen1(app_t *a) {
+    ui_t *ui = &a->ui;
+    const theme_t *t = ui->th;
+    const gen1_pk1_t *p = &a->summary.pk1;
+    ui_background(ui);
+    ui_header(ui, "Summary");
+    int t1 = 0, t2 = 0;
+    if (p->species >= 1 && p->species <= GEN1_DEX_MAX) {
+        t1 = gen1_species[p->species].types[0];
+        t2 = gen1_species[p->species].types[1];
+    }
+    int y0 = CONTENT_Y + 4;
+    ui_panel(ui, 6, y0, FB_W - 12, 56);
+    ui_mon_token(ui, 12, y0 + 6, 44, p->species, t1, t2, false, false, false);
+    char nick[32], l[128];
+    gen1_pk1_nickname(p, nick, sizeof nick);
+    font_draw_fit(ui->fb, &font_body, 62, y0 + 4, 120, nick, t->text);
+    snprintf(l, sizeof l, "Lv%d", p->level);
+    font_draw_right(ui->fb, &font_body, FB_W - 12, y0 + 4, l, t->text);
+    snprintf(l, sizeof l, "#%03d %s", p->species, ui_species_name(a, p->species));
+    font_draw_fit(ui->fb, &font_small, 62, y0 + 22, FB_W - 74, l, t->text_dim);
+    int bx = 62;
+    bx += ui_type_badge(ui, bx, y0 + 38, t1, true) + 4;
+    if (t2 != t1) ui_type_badge(ui, bx, y0 + 38, t2, true);
+    int ty = y0 + 60;
+    draw_tabs(a, ty);
+    int y = ty + 20;
+    ui_panel(ui, 6, y, FB_W - 12, FB_H - FOOTER_H - y - 4);
+    y += 5;
+    if (a->summary_page == 0) {
+        char ot[32];
+        gen1_pk1_ot_name(p, ot, sizeof ot);
+        snprintf(l, sizeof l, "%s · ID %05u", ot, (unsigned)p->otid);
+        kv(a, y, "Trainer", l);
+        snprintf(l, sizeof l, "%u", (unsigned)p->exp);
+        kv(a, y + 14, "EXP", l);
+        if (p->in_party) snprintf(l, sizeof l, "%u / %u", (unsigned)p->hp, (unsigned)p->max_hp);
+        else snprintf(l, sizeof l, "%u / %d", (unsigned)p->hp, gen1_calc_stat(p, 0));
+        kv(a, y + 28, "HP", l);
+        kv(a, y + 42, "Met", "Not recorded (Gen I)");
+        kv(a, y + 56, "Stored in", a->summary.source_label);
+        kv(a, y + 70, "Access", "Read-only (Gen I)");
+    } else if (a->summary_page == 1) {
+        static const char *names[] = {"HP", "Attack", "Defense", "Speed", "Special"};
+        static const int order[] = {0, 1, 2, 4, 3};   /* HP Atk Def Special Speed */
+        int v[5], vmax = 1;
+        for (int s = 0; s < 5; s++) {
+            if (p->in_party) v[s] = s == 0 ? p->max_hp : p->stats[s - 1];   /* stored: Atk Def Spe Spc */
+            else v[s] = gen1_calc_stat(p, s);
+            if (v[s] > vmax) vmax = v[s];
+        }
+        font_draw(ui->fb, &font_small, 150, y, "DV", t->text_dim);
+        font_draw(ui->fb, &font_small, 176, y, "StatExp", t->text_dim);
+        for (int r = 0; r < 5; r++) {
+            int s = order[r], yy = y + 14 + r * 15;
+            font_draw(ui->fb, &font_small, 14, yy, names[s], t->text);
+            snprintf(l, sizeof l, "%d", v[s]);
+            font_draw_right(ui->fb, &font_small, 90, yy, l, t->text);
+            ui_stat_bar(ui, 94, yy + 3, 50, 6, v[s], vmax, type_color(t1));
+            snprintf(l, sizeof l, "%d", p->dv[s]);
+            font_draw_right(ui->fb, &font_small, 166, yy, l, p->dv[s] == 15 ? t->good : t->text);
+            snprintf(l, sizeof l, "%u", (unsigned)p->stat_exp[s]);
+            font_draw_right(ui->fb, &font_small, 220, yy, l, t->text);
+        }
+        const gen3_species_info_t *si = p->species ? &gen3_species[gen3_national_to_internal[p->species]] : NULL;
+        uint8_t gr = si ? si->growth_rate : 0;
+        uint32_t next = p->level < 100 ? gen3_exp_for_level(gr, p->level + 1) : p->exp;
+        snprintf(l, sizeof l, "Next Lv: %u EXP", (unsigned)(next > p->exp ? next - p->exp : 0));
+        font_draw_fit(ui->fb, &font_small, 14, y, 128, l, t->text_dim);
+    } else {
+        for (int i = 0; i < 4; i++) {
+            int yy = y + i * 26;
+            int mv = p->moves[i];
+            if (!mv) { font_draw(ui->fb, &font_body, 18, yy + 4, "-", t->text_dim); continue; }
+            fb_round(ui->fb, 12, yy + 1, FB_W - 36, 23, 4, t->panel_alt);
+            font_draw_fit(ui->fb, &font_body, 18, yy + 4, 130, ui_move_name(a, mv), t->text);
+            snprintf(l, sizeof l, "PP %d%s", p->pp[i], p->pp_ups[i] ? "+" : "");
+            font_draw_right(ui->fb, &font_small, FB_W - 30, yy + 7, l, t->text_dim);
+        }
+    }
+    static const ui_hint_t h[] = {{BTN_L, "◀▶ Page"}, {BTN_B, "Back"}, {0, NULL}};
+    ui_footer(ui, h);
+}
+
 void summary_draw(app_t *a) {
+    if (a->summary.gen == 1) { summary_draw_gen1(a); return; }
     if (a->summary.gen == 2) { summary_draw_gen2(a); return; }
     ui_t *ui = &a->ui;
     const theme_t *t = ui->th;
