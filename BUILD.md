@@ -44,6 +44,14 @@ What `build.sh` does:
 5. pre-seeds GitHub `/archive/` tarballs with `git archive` (`firmware/scripts/prefetch-github-archives.sh`) for networks that refuse those URLs;
 6. runs upstream `make image` → `images/FunKey-sdcard-DrUm78_RG_Nano.img` and writes its `.sha256`.
 
+Restricted-network note: if `openal-soft.org` is unreachable, the prefetch
+script builds `openal-soft-1.8.466.tar.bz2` from the upstream git tag
+(`043fe6ed`). Its bytes differ from Buildroot's recorded sha256, so in that
+case the local `buildroot/package/openal/openal.hash` entry must be replaced
+with the generated tarball's sha256 (done in the development container,
+documented in PROJECT_STATUS.md). With normal network access, the original
+tarball and hash are used unchanged.
+
 Running as root requires `FORCE_UNSAFE_CONFIGURE=1` (set by the script).
 
 **Writing the image to an SD card is a manual step for the user.** Nothing in

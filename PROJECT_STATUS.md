@@ -17,6 +17,7 @@ _Last updated: 2026-12-17 (development session 1)._
 ## Baseline firmware build log (dev container)
 - Upstream: DrUm78/FunKey-OS rg_nano @384286a5, buildroot @6f0a238a.
 - Needed: HTTPS mirror override (proxy is HTTPS-only), GitHub archive prefetch (proxy refuses `/archive/`), `FORCE_UNSAFE_CONFIGURE=1`.
+- Attempt 3 ended EXIT=2 after 26 min: openal-soft.org refused by the proxy, 1.8.466 not on sources.buildroot.net. Workaround: tarball from git tag openal-soft-1.8.466 (043fe6ed) + local hash entry `7b1d939e…` in the dev tree only. Attempt 4 started.
 - Attempt 1: failed (plain-HTTP downloads). Attempt 2: failed at u-boot download (403 from github archive). Attempt 3: running at time of writing (started ~11:28 UTC); Recovery stage completed, FunKey stage building target packages (gstreamer/libarchive stage at 11:51). Some hosts (e.g. gstreamer.freedesktop.org) are refused by the proxy; Buildroot falls back to sources.buildroot.net.
 
 ## Exact next tasks
