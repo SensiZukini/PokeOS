@@ -17,7 +17,7 @@ there unless the owner asks.
 | PokéUI launcher (all screens, EN + JP names, backups/restore, Gen I/II read-only views) | implemented, host + headless tested | test_ui, docs/screenshots |
 | ARM build (FunKey SDK) | builds; core tests pass under qemu-arm | `make arm`, `make arm-test` |
 | Upstream baseline image | **built** (451 MiB, sha256 in TEST_REPORT §5) | `make image` exit 0 |
-| PokéOS image | **built** with `firmware/build.sh pokeos` from commit 286ec7a (Gen I + II read-only, duplicate-guard fix); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
+| PokéOS image | **built** with `firmware/build.sh pokeos` from commit 9d1888c (Gen I + II read-only, duplicate-guard fix, Gen I box-checksum fix); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
 | Real RG Nano | **never booted / never run** | – |
 | Real saves | host only: 1 English Emerald + 1 English FireRed save (owner-supplied, not in git) read fully and round-tripped through HOME byte-identically; 1 English Red + 1 English Gold save read fully (read-only; B-016 fixed); Ruby/Sapphire/LeafGreen, Yellow/Blue, Silver/Crystal and non-English not yet | TEST_REPORT §6 |
 
