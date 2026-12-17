@@ -97,7 +97,7 @@ void dex_draw(app_t *a) {
             uint16_t c1 = type_color(t1), c2 = type_color(t2);
             fb_circle(ui->fb, 48, y + DROW / 2, 9, c1);
             if (t2 != t1) { fb_clip(ui->fb, 48, y, 10, DROW); fb_circle(ui->fb, 48, y + DROW / 2, 9, c2); fb_noclip(ui->fb); }
-            font_draw_fit(ui->fb, &font_body, 62, y + 4, 110, pk_species_name_en[n], fg);
+            font_draw_fit(ui->fb, &font_body, 62, y + 4, 110, ui_species_name(a, n), fg);
         }
         if (state[n] == 2) ui_pokeball(ui, FB_W - 26, y + DROW / 2, 6, t->bad, rgb(250, 250, 250), rgb(30, 30, 30));
         else if (state[n] == 1) fb_circle(ui->fb, FB_W - 26, y + DROW / 2, 3, f ? t->text_on_accent : t->text_dim);
@@ -132,7 +132,7 @@ void dexentry_draw(app_t *a) {
     const gen3_species_info_t *si = &gen3_species[gen3_national_to_internal[n]];
     char l[128];
     ui_background(ui);
-    snprintf(l, sizeof l, "#%03d %s", n, pk_species_name_en[n]);
+    snprintf(l, sizeof l, "#%03d %s", n, ui_species_name(a, n));
     ui_header(ui, l);
     int y = CONTENT_Y + 4;
     ui_panel(ui, 6, y, FB_W - 12, 52);
@@ -168,8 +168,8 @@ void dexentry_draw(app_t *a) {
     y += 78;
     ui_panel(ui, 6, y, FB_W - 12, FB_H - FOOTER_H - y - 4);
     if (si->abilities[1] && si->abilities[1] != si->abilities[0])
-        snprintf(l, sizeof l, "%s / %s", gen3_ability_name_en[si->abilities[0]], gen3_ability_name_en[si->abilities[1]]);
-    else snprintf(l, sizeof l, "%s", gen3_ability_name_en[si->abilities[0]]);
+        snprintf(l, sizeof l, "%s / %s", ui_ability_name(a, si->abilities[0]), ui_ability_name(a, si->abilities[1]));
+    else snprintf(l, sizeof l, "%s", ui_ability_name(a, si->abilities[0]));
     font_draw(ui->fb, &font_small, 12, y + 4, "Ability", t->text_dim);
     font_draw_fit(ui->fb, &font_small, 70, y + 4, FB_W - 84, l, t->text);
     font_draw(ui->fb, &font_small, 12, y + 17, "Growth", t->text_dim);

@@ -5,6 +5,7 @@
 
 #include "app/app.h"
 #include "core/util.h"
+#include "data/gen3_data.h"
 
 void launch_game(app_t *a, int idx) {
     if (!a->lib || idx < 0 || idx >= a->lib->count) return;
@@ -46,4 +47,29 @@ int app_load_gen3_save(app_t *a, const lib_game_t *g, gen3_save_t *sv, char *err
     int rc = gen3_save_load(sv, buf, len, g->rom.entry->gen3_game, err, errlen);
     free(buf);
     return rc;
+}
+
+static const char *pick(const char *en, const char *ja, bool use_ja) {
+    if (use_ja && ja && ja[0]) return ja;
+    return en && en[0] ? en : "?";
+}
+
+const char *ui_species_name(const app_t *a, int n) {
+    if (n < 1 || n > PK_NATIONAL_MAX) return "?";
+    return pick(pk_species_name_en[n], pk_species_name_ja[n], a->cfg.japanese_names);
+}
+
+const char *ui_move_name(const app_t *a, int m) {
+    if (m < 0 || m >= GEN3_NUM_MOVES) return "?";
+    return pick(gen3_move_name_en[m], gen3_move_name_ja[m], a->cfg.japanese_names);
+}
+
+const char *ui_ability_name(const app_t *a, int ab) {
+    if (ab < 0 || ab >= GEN3_NUM_ABILITIES) return "?";
+    return pick(gen3_ability_name_en[ab], gen3_ability_name_ja[ab], a->cfg.japanese_names);
+}
+
+const char *ui_nature_name(const app_t *a, int n) {
+    const gen3_nature_t *x = &gen3_natures[n % 25];
+    return pick(x->name_en, x->name_ja, a->cfg.japanese_names);
 }

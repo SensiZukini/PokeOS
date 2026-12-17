@@ -9,8 +9,8 @@
 | D-005 | Writes limited to English builds, default off, labelled Experimental | Only synthetic fixtures tested so far; other languages need text-encoding verification. |
 | D-006 | HOME stores the original 80-byte PK3 payload unchanged + provenance | Lossless; no conversion until a verified converter exists. |
 | D-007 | Procedural type-coloured tokens instead of sprites | No redistributable sprite set; user-supplied art import is future work. |
-| D-008 | Spleen fonts (BSD-2) for Latin; Japanese UI deferred | Spleen has no kana/kanji. JP species names exist in data but are not shown until a licensed JP font is added (candidate: Droid Sans Fallback, Apache-2.0). |
+| D-008 | Spleen (BSD-2) for Latin + Shinonome (public domain) subset for Japanese, as full-width fallback glyphs | Both are bitmap fonts at matching 12/16 px sizes; subset keeps the binary small. A test asserts every EN/JP name and charmap entry has glyphs in all sizes. |
 | D-009 | Species/mechanics tables generated from pret/pokeemerald + PokeAPI names, pinned commits | Reproducible; provenance manifest. |
 | D-010 | Project license not chosen yet | The repository owner must choose; LICENSE says so. Blocker for any public release. |
 | D-011 | GitHub `/archive/` tarballs pre-seeded via `git archive` (prefetch script) | Build environment proxy refuses archive endpoints; trees are identical, tarball bytes differ. |
-| D-012 | Spoiler-free Pokédex option; no Japanese-names toggle in UI | Only show settings that fully work. |
+| D-012 | Settings: Japanese names toggle and spoiler-free Pokédex | Japanese names became shippable once glyph coverage was complete and tested. |

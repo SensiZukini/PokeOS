@@ -4,7 +4,7 @@
 |---|---|---|
 | B-001 | Nothing tested on real RG Nano hardware yet (input map, SDL video mode, battery path, powerdown signal) | open |
 | B-002 | No real cartridge saves tested; all save results are from synthetic fixtures | open |
-| B-003 | Japanese text cannot be rendered (no JP glyphs); JP game titles shown romanized, JP nicknames would show as missing glyphs | open |
+| B-003 | Japanese glyph subset only covers characters used by game names, data tables and the Gen III JP charmap; arbitrary kanji (e.g. in file names) render as "?" | by design |
 | B-004 | ROM hacks are identified as their base game; their saves may not follow vanilla layout | open — reads are validated and refused if invalid |
 | B-005 | Box names / summary for Japanese-language saves untested | open |
 | B-006 | Clock is hidden unless the system time looks set (year ≥ 2024) | by design |

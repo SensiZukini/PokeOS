@@ -6,7 +6,7 @@
 #include "app/app.h"
 #include "core/util.h"
 
-enum { S_THEME, S_WRITES, S_SPOILER, S_DIAG, S_ABOUT, S_COUNT };
+enum { S_THEME, S_WRITES, S_JAPANESE, S_SPOILER, S_DIAG, S_ABOUT, S_COUNT };
 static int sel;
 
 void settings_enter(app_t *a) { (void)a; sel = 0; }
@@ -64,6 +64,7 @@ void settings_key(app_t *a, int k) {
             }
             break;
         case S_SPOILER: a->cfg.spoiler_free = !a->cfg.spoiler_free; break;
+        case S_JAPANESE: a->cfg.japanese_names = !a->cfg.japanese_names; break;
         case S_DIAG: if (k == KEY_A) write_diagnostics(a); break;
         case S_ABOUT: if (k == KEY_A) app_push(a, SCR_ABOUT); break;
         }
@@ -81,10 +82,11 @@ void settings_draw(app_t *a) {
     const theme_t *t = ui->th;
     ui_background(ui);
     ui_header(ui, "Settings");
-    static const char *labels[] = {"Theme", "Save writes", "Spoiler-free Pokédex", "Export diagnostics", "About PokéOS"};
+    static const char *labels[] = {"Theme", "Save writes", "Japanese names", "Spoiler-free Pokédex", "Export diagnostics", "About PokéOS"};
     static const char *help[] = {
-        "Original colour themes. Left/Right to change.",
-        "Off: saves are never modified. On: PICO HOME transfers for supported games (experimental).",
+        "◀ ▶ to change the colour theme.",
+        "Off: saves are never changed. On: PICO HOME transfers (experimental).",
+        "Show Pokémon, move, ability and nature names in Japanese (ポケモン).",
         "Hide species you have not seen in any save.",
         "Writes a text report for bug reports. Contains no save data.",
         "Version, licenses and how to add games.",
@@ -92,31 +94,32 @@ void settings_draw(app_t *a) {
     int y = CONTENT_Y + 6;
     for (int i = 0; i < S_COUNT; i++) {
         bool f = i == sel;
-        int h = 24;
+        int h = 22;
         fb_round(ui->fb, 6, y, FB_W - 12, h, 5, f ? t->focus : t->panel);
         uint16_t fg = f ? t->text_on_accent : t->text;
-        font_draw(ui->fb, &font_body, 14, y + 4, labels[i], fg);
+        font_draw(ui->fb, &font_body, 14, y + 3, labels[i], fg);
         if (i == S_THEME) {
             const char *nm = theme_get(a->cfg.theme)->name;
-            font_draw_right(ui->fb, &font_small, FB_W - 22, y + 8, nm, fg);
-            font_draw(ui->fb, &font_small, FB_W - 18, y + 8, "▶", fg);
+            font_draw_right(ui->fb, &font_small, FB_W - 22, y + 6, nm, fg);
+            font_draw(ui->fb, &font_small, FB_W - 18, y + 6, "▶", fg);
             int sx = FB_W - 30 - font_text_width(&font_small, nm);
-            font_draw(ui->fb, &font_small, sx - 4, y + 8, "◀", fg);
-        } else if (i == S_WRITES) toggle(ui, FB_W - 46, y + 6, a->cfg.experimental_writes, f);
-        else if (i == S_SPOILER) toggle(ui, FB_W - 46, y + 6, a->cfg.spoiler_free, f);
-        else font_draw(ui->fb, &font_small, FB_W - 20, y + 8, "▶", fg);
-        y += h + 3;
+            font_draw(ui->fb, &font_small, sx - 4, y + 6, "◀", fg);
+        } else if (i == S_WRITES) toggle(ui, FB_W - 46, y + 4, a->cfg.experimental_writes, f);
+        else if (i == S_SPOILER) toggle(ui, FB_W - 46, y + 4, a->cfg.spoiler_free, f);
+        else if (i == S_JAPANESE) toggle(ui, FB_W - 46, y + 4, a->cfg.japanese_names, f);
+        else font_draw(ui->fb, &font_small, FB_W - 20, y + 6, "▶", fg);
+        y += h + 2;
     }
     /* theme swatch + help */
     ui_panel(ui, 6, y + 2, FB_W - 12, FB_H - FOOTER_H - y - 6);
-    int hy = y + 8;
+    int hy = y + 6;
     for (int i = 0; sel == S_THEME && i < 6; i++) {
-        hy = y + 23;
+        hy = y + 20;
         const theme_t *th = theme_get(a->cfg.theme);
         uint16_t c[] = {th->accent, th->accent_dark, th->focus, th->panel_alt, th->good, th->bad};
-        fb_round(ui->fb, 14 + i * 16, y + 7, 12, 12, 3, c[i]);
+        fb_round(ui->fb, 14 + i * 16, y + 5, 12, 12, 3, c[i]);
     }
-    ui_wrap(ui, &font_small, 14, hy, FB_W - 28, 13, help[sel], t->text_dim, 3);
+    ui_wrap(ui, &font_small, 14, hy, FB_W - 28, 13, help[sel], t->text_dim, 2);
     static const ui_hint_t h[] = {{BTN_A, "Select"}, {BTN_B, "Back"}, {0, NULL}};
     ui_footer(ui, h);
 }
@@ -139,7 +142,7 @@ static const char *about_text[] = {
     "CREDITS & LICENSES",
     "Base system: FunKey-OS / RG Nano fork (GPL-2.0 components). Emulation: picoarch with gpSP and "
     "Gambatte cores. Species, move and ability data generated from the pret decompilation projects "
-    "and PokeAPI (BSD-3-Clause). Fonts: Spleen by Frederic Cambus (BSD-2-Clause). Full texts in "
+    "and PokeAPI (BSD-3-Clause). Fonts: Spleen by Frederic Cambus (BSD-2-Clause) and Shinonome (public domain). Full texts in "
     "/usr/share/pokeos/LICENSES.",
 };
 

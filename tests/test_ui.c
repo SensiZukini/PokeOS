@@ -10,6 +10,8 @@
 #include "core/library.h"
 #include "core/util.h"
 #include "testlib.h"
+#include "ui/font.h"
+#include "data/gen3_data.h"
 
 static char dir[512], roms[3][600], home[600], data[600];
 
@@ -78,7 +80,31 @@ static int save_box_count(void) {
     return c;
 }
 
+static int all_glyphs(const pk_font_t *f, const char *s) {
+    uint32_t cp;
+    while ((cp = utf8_next(&s)))
+        if (!font_has(f, cp)) return 0;
+    return 1;
+}
+
+static void t_fonts(void) {
+    const pk_font_t *fonts[] = {&font_small, &font_body, &font_title};
+    int missing = 0;
+    for (int fi = 0; fi < 3; fi++) {
+        for (int n = 1; n <= PK_NATIONAL_MAX; n++) missing += !all_glyphs(fonts[fi], pk_species_name_ja[n]) + !all_glyphs(fonts[fi], pk_species_name_en[n]);
+        for (int m = 1; m < GEN3_NUM_MOVES; m++) missing += !all_glyphs(fonts[fi], gen3_move_name_ja[m]) + !all_glyphs(fonts[fi], gen3_move_name_en[m]);
+        for (int a = 1; a < GEN3_NUM_ABILITIES; a++) missing += !all_glyphs(fonts[fi], gen3_ability_name_ja[a]) + !all_glyphs(fonts[fi], gen3_ability_name_en[a]);
+        for (int k = 0; k < 25; k++) missing += !all_glyphs(fonts[fi], gen3_natures[k].name_ja);
+        for (int c = 0; c < 256; c++) if (gen3_charmap_jp[c]) missing += !all_glyphs(fonts[fi], gen3_charmap_jp[c]);
+        for (int c = 0; c < 256; c++) if (gen3_charmap_west[c]) missing += !all_glyphs(fonts[fi], gen3_charmap_west[c]);
+    }
+    CHECK_EQ(missing, 0);
+    CHECK_EQ(font_text_width(&font_small, "ヒトカゲ"), 4 * 12);
+    CHECK_EQ(font_text_width(&font_body, "Aア"), 8 + 16);
+}
+
 int main(void) {
+    t_fonts();
     make_env();
     uint8_t before[20], after[20];
     char sp[700];

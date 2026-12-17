@@ -294,7 +294,7 @@ void pico_draw(app_t *a) {
         gen3_pk3_nickname(p, nick, sizeof nick);
         if (p->bad_egg || !p->checksum_ok) snprintf(l, sizeof l, "Damaged data (protected)");
         else if (p->is_egg) snprintf(l, sizeof l, "Egg");
-        else snprintf(l, sizeof l, "%s  Lv%d  %s", nick, p->level, p->national ? pk_species_name_en[p->national] : "");
+        else snprintf(l, sizeof l, "%s  Lv%d  %s", nick, p->level, p->national ? ui_species_name(a, p->national) : "");
         font_draw_fit(ui->fb, &font_small, 8, sy, FB_W - 16, l, t->text);
     } else if (usable && src == 0 && target >= 0) {
         char l[96];

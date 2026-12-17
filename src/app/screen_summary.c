@@ -39,7 +39,7 @@ void summary_draw(app_t *a) {
         snprintf(l, sizeof l, "Lv%d", p->level);
         font_draw_right(ui->fb, &font_body, FB_W - 12, y0 + 4, l, t->text);
         const char *g = p->gender == 0 ? "♂" : p->gender == 1 ? "♀" : "";
-        snprintf(l, sizeof l, "#%03d %s %s", p->national, p->national ? pk_species_name_en[p->national] : "?", g);
+        snprintf(l, sizeof l, "#%03d %s %s", p->national, ui_species_name(a, p->national), g);
         font_draw_fit(ui->fb, &font_small, 62, y0 + 22, FB_W - 74, l, t->text_dim);
         int bx = 62;
         bx += ui_type_badge(ui, bx, y0 + 38, t1, true) + 4;
@@ -69,11 +69,11 @@ void summary_draw(app_t *a) {
         kv(a, y, "Trainer", l);
         const gen3_nature_t *n = &gen3_natures[p->nature % 25];
         static const char *sn[] = {"Atk", "Def", "Spe", "SpA", "SpD"};
-        if (n->up >= 0) snprintf(l, sizeof l, "%s (+%s -%s)", n->name_en, sn[n->up], sn[n->down]);
-        else snprintf(l, sizeof l, "%s", n->name_en);
+        if (n->up >= 0) snprintf(l, sizeof l, "%s (+%s -%s)", ui_nature_name(a, p->nature), sn[n->up], sn[n->down]);
+        else snprintf(l, sizeof l, "%s", ui_nature_name(a, p->nature));
         kv(a, y + 14, "Nature", l);
         int ab = si ? si->abilities[p->ability_slot && si->abilities[1] ? 1 : 0] : 0;
-        kv(a, y + 28, "Ability", safe(gen3_ability_name_en, GEN3_NUM_ABILITIES, ab));
+        kv(a, y + 28, "Ability", ui_ability_name(a, ab));
         kv(a, y + 42, "Held item", p->item ? safe(gen3_item_name, GEN3_NUM_ITEMS, p->item) : "None");
         if (p->met_level) snprintf(l, sizeof l, "Lv%d · %s", p->met_level, origin_game_name(p->origin_game));
         else snprintf(l, sizeof l, "Hatched · %s", origin_game_name(p->origin_game));
@@ -117,7 +117,7 @@ void summary_draw(app_t *a) {
             int mv = p->moves[i];
             if (!mv) { font_draw(ui->fb, &font_body, 18, yy + 4, "-", t->text_dim); continue; }
             fb_round(ui->fb, 12, yy + 1, FB_W - 36, 23, 4, t->panel_alt);
-            font_draw_fit(ui->fb, &font_body, 18, yy + 4, 130, safe(gen3_move_name_en, GEN3_NUM_MOVES, mv), t->text);
+            font_draw_fit(ui->fb, &font_body, 18, yy + 4, 130, ui_move_name(a, mv), t->text);
             int ppup = (p->pp_bonuses >> (2 * i)) & 3;
             snprintf(l, sizeof l, "PP %d%s", p->pp[i], ppup ? "+" : "");
             font_draw_right(ui->fb, &font_small, FB_W - 30, yy + 7, l, t->text_dim);

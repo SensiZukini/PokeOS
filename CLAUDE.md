@@ -15,8 +15,9 @@ its rules are summarised below and must keep being followed.
   is EXPERIMENTAL/VERIFIED, only with the user setting enabled, always via
   the journaled transaction path in `core/home.c` (backup → stage → verify).
 - No dead buttons / fake features in the UI. If something is not supported,
-  it is hidden or labelled "Not supported". Japanese text cannot be drawn
-  yet (fonts lack kana/kanji) – do not put Japanese strings in the UI.
+  it is hidden or labelled "Not supported". Japanese glyphs are a subset
+  (kana + characters used in data tables); if you add JP strings, regenerate
+  the font (see BUILD.md) and keep test_ui's glyph-coverage test passing.
 - Never claim a test/build ran unless it did; keep host / QEMU / ARM-build /
   real-device results separate in TEST_REPORT.md.
 - Do not create public repos, releases or change visibility without approval.

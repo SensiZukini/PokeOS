@@ -12,8 +12,8 @@ RG Nano yet.** All save data is synthetic.
 | test_home | 47 | pass | deposit/withdraw, preflight (empty, bad checksum, bad egg, duplicates), box rebuild from records, hint mismatch refusal |
 | test_txn | 167 | pass | 26 injected power-loss points (each journal phase of deposit and withdraw, atomic-rename faults 1–6, torn save write); every scenario ends with exactly one copy of the Pokémon, no journal left, no needs_attention |
 | test_rom | 27 | pass | GBA/GB header identification, registry, capability flags, library scan, save resolution, ambiguity flag |
-| test_ui | 14 | pass | scripted UI: writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders |
-| **Total** | **1133** | **pass** | |
+| test_ui | 17 | pass | glyph coverage of every EN+JP species/move/ability/nature name and both Gen III charmaps in all 3 font sizes; scripted UI: writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders |
+| **Total** | **1136** | **pass** | |
 
 ## 2. ARM build
 `make arm` with FunKey SDK 2.3.0 (GCC 10.2, musl, armv7-a/neon-vfpv4/hard-float):

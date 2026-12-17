@@ -29,37 +29,69 @@ static int glyph_index(const pk_font_t *f, uint32_t cp) {
     return -1;
 }
 
-int font_has(const pk_font_t *f, uint32_t cp) { return glyph_index(f, cp) >= 0; }
-
-int font_text_width(const pk_font_t *f, const char *s) {
-    int n = 0;
-    while (utf8_next(&s)) n++;
-    return n * f->w;
+/* Finds the glyph for cp in f or its wide fallback; returns the font used. */
+static const pk_font_t *lookup(const pk_font_t *f, uint32_t cp, int *gi) {
+    *gi = glyph_index(f, cp);
+    if (*gi >= 0) return f;
+    if (f->wide) {
+        *gi = glyph_index(f->wide, cp);
+        if (*gi >= 0) return f->wide;
+    }
+    *gi = glyph_index(f, '?');
+    return f;
 }
 
-static void draw_glyph(fb_t *fb, const pk_font_t *f, int x, int y, uint32_t cp, uint16_t color) {
-    int gi = glyph_index(f, cp);
-    if (gi < 0) gi = glyph_index(f, '?');
-    if (gi < 0) return;
-    const uint8_t *g = f->bits + (size_t)gi * f->h * f->bpr;
-    for (int r = 0; r < f->h; r++)
-        for (int c = 0; c < f->w; c++)
-            if (g[r * f->bpr + c / 8] & (0x80 >> (c % 8))) fb_pixel(fb, x + c, y + r, color);
+static int advance(const pk_font_t *f, const pk_font_t *used) {
+    return used == f ? f->w : 2 * f->w;   /* wide glyphs occupy two cells */
+}
+
+int font_has(const pk_font_t *f, uint32_t cp) {
+    return glyph_index(f, cp) >= 0 || (f->wide && glyph_index(f->wide, cp) >= 0);
+}
+
+int font_cp_width(const pk_font_t *f, uint32_t cp) {
+    int gi;
+    return advance(f, lookup(f, cp, &gi));
+}
+
+int font_text_width(const pk_font_t *f, const char *s) {
+    int w = 0, gi;
+    uint32_t cp;
+    while ((cp = utf8_next(&s))) w += advance(f, lookup(f, cp, &gi));
+    return w;
+}
+
+static int draw_glyph(fb_t *fb, const pk_font_t *f, int x, int y, uint32_t cp, uint16_t color) {
+    int gi;
+    const pk_font_t *u = lookup(f, cp, &gi);
+    int adv = advance(f, u);
+    if (gi < 0) return adv;
+    const uint8_t *g = u->bits + (size_t)gi * u->h * u->bpr;
+    int ox = u == f ? 0 : (adv - u->w) / 2, oy = u == f ? 0 : f->wide_dy;
+    for (int r = 0; r < u->h; r++)
+        for (int c = 0; c < u->w; c++)
+            if (g[r * u->bpr + c / 8] & (0x80 >> (c % 8))) fb_pixel(fb, x + ox + c, y + oy + r, color);
+    return adv;
 }
 
 int font_draw(fb_t *fb, const pk_font_t *f, int x, int y, const char *s, uint16_t color) {
     int x0 = x;
     uint32_t cp;
-    while ((cp = utf8_next(&s))) { draw_glyph(fb, f, x, y, cp, color); x += f->w; }
+    while ((cp = utf8_next(&s))) x += draw_glyph(fb, f, x, y, cp, color);
     return x - x0;
 }
 
 int font_draw_fit(fb_t *fb, const pk_font_t *f, int x, int y, int max_w, const char *s, uint16_t color) {
     int total = font_text_width(f, s);
     if (total <= max_w) return font_draw(fb, f, x, y, s, color);
-    int maxc = max_w / f->w - 1, n = 0, x0 = x;
+    int limit = max_w - f->w, x0 = x, gi;
     uint32_t cp;
-    while (n < maxc && (cp = utf8_next(&s))) { draw_glyph(fb, f, x, y, cp, color); x += f->w; n++; }
+    const char *p = s;
+    while ((cp = utf8_next(&p))) {
+        int adv = advance(f, lookup(f, cp, &gi));
+        if (x - x0 + adv > limit) break;
+        x += draw_glyph(fb, f, x, y, cp, color);
+    }
     /* ellipsis: three pixels at baseline */
     int by = y + f->h - (f->h >= 16 ? 5 : 3);
     for (int i = 0; i < 3; i++) fb_pixel(fb, x + 1 + i * 2, by, color);

@@ -133,21 +133,26 @@ void ui_mon_token(ui_t *ui, int x, int y, int size, int national, int t1, int t2
 }
 
 int ui_wrap(ui_t *ui, const pk_font_t *f, int x, int y, int w, int lh, const char *text, uint16_t color, int max_lines) {
-    int maxc = w / f->w, lines = 0;
+    int lines = 0;
     const char *p = text;
     char line[128];
     while (*p && lines < max_lines) {
-        /* take up to maxc codepoints, break at last space */
+        /* take glyphs while they fit in w pixels, break at last space */
         const char *s = p, *last_space = NULL, *end = p;
-        int n = 0;
-        while (*s && n < maxc) {
+        int px = 0;
+        bool full = false;
+        while (*s) {
             if (*s == '\n') break;
+            const char *q = s;
+            int cw = font_cp_width(f, utf8_next(&q));
+            if (px + cw > w) { full = true; break; }
             if (*s == ' ') last_space = s;
-            utf8_next(&s);
-            n++;
+            px += cw;
+            s = q;
             end = s;
         }
-        if (*s && *s != '\n' && n >= maxc && last_space && last_space > p) end = last_space;
+        if (end == p && *s && *s != '\n') { utf8_next(&s); end = s; }  /* always progress */
+        if (full && last_space && last_space > p) end = last_space;
         size_t len = (size_t)(end - p);
         if (len >= sizeof line) len = sizeof line - 1;
         memcpy(line, p, len);

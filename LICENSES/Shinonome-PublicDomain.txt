@@ -1,0 +1,22 @@
+Shinonome bitmap fonts (東雲フォント) — shnmk12, shnmk16
+Obtained from Ubuntu package xfonts-shinonome 1:0.9.11-7 (upstream http://openlab.ring.gr.jp/efont/shinonome/).
+PokéOS embeds a subset (~181 kana/kanji glyphs per size) converted by tools/gen_font.py.
+
+Files: *
+Copyright: Yasuyuki Furukawa <yasu@on.cs.keio.ac.jp>
+           2001-2004 /efont/ Project.
+License: Public-Domain
+ このアーカイブに含まれるすべてのフォントデータ、ドキュメント、スクリプ
+ ト類はすべて Public Domain で提供されています 。
+ .
+ 但し、日本に於いては現時点で著作権を放棄することは法律上不可能であり、
+ AUTHORS に列挙されている作者がその権利を行使しないと宣言することで実質
+ 的な Public Domain であるとします。
+ .
+ 自由な改造、他フォーマットへの変換、組込み、再配布を行うことができます。
+ 同時に、これらはすべて完全に無保証です。
+
+
+English summary: all font data, documents and scripts in the archive are provided as Public Domain; because
+copyright cannot be waived under Japanese law, the authors declare they will not exercise their rights. Free
+modification, conversion to other formats, embedding and redistribution are allowed, with no warranty.

@@ -8,7 +8,7 @@ POKEOS_VERSION = local
 POKEOS_SITE = $(BR2_EXTERNAL_POKEOS_PATH)/../..
 POKEOS_SITE_METHOD = local
 POKEOS_LICENSE = PokeOS (license pending, see LICENSE), BSD-2-Clause (Spleen fonts), BSD-3-Clause (PokeAPI-derived names)
-POKEOS_LICENSE_FILES = LICENSE LICENSES/Spleen-BSD-2-Clause.txt LICENSES/PokeAPI-BSD-3-Clause.txt
+POKEOS_LICENSE_FILES = LICENSE LICENSES/Spleen-BSD-2-Clause.txt LICENSES/PokeAPI-BSD-3-Clause.txt LICENSES/Shinonome-PublicDomain.txt
 POKEOS_DEPENDENCIES = sdl
 
 # Excluded from the rsync of the local source tree.

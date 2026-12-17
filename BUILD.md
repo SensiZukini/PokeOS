@@ -10,6 +10,11 @@ preview window, Python 3 + Pillow (optional, screenshot recompression).
     POKEOS_DATA=/tmp/pokedemo/data POKEOS_ROMS=/tmp/pokedemo/roms HOME=/tmp/pokedemo/home ./build/host/pokeos-preview
     # keys: arrows, Enter=A, Backspace=B, x, y, PageUp/PageDown=L/R, Esc=Menu(back)
 
+## Regenerating generated sources
+    make data POKEEMERALD=<pret/pokeemerald> POKEAPI=<PokeAPI/pokeapi>
+    apt-get download xfonts-shinonome && dpkg-deb -x xfonts-shinonome_*.deb shn
+    python3 tools/gen_font.py <fcambus/spleen> src/data/font_data.c shn/usr/share/fonts/X11/misc src/data/gen3_data.c
+
 ## ARM cross-build with the FunKey SDK
 SDK: `https://github.com/FunKey-Project/FunKey-OS/releases/download/FunKey-OS-2.3.0/FunKey-sdk-2.3.0.tar.gz`
 sha256 `f0b12a4a5300f674af8169ae03039fd0dd2fb94588ba96d17a353daba1ac3e35`.

@@ -103,6 +103,11 @@ const char *origin_game_name(int origin);
 /* Loads a Gen III save for a library game; returns 0 on success. */
 int app_load_gen3_save(app_t *a, const lib_game_t *g, gen3_save_t *sv, char *err, size_t errlen);
 bool game_has_gen3_saves(const lib_game_t *g);
+/* Localised names (Settings › Japanese names). */
+const char *ui_species_name(const app_t *a, int national);
+const char *ui_move_name(const app_t *a, int move);
+const char *ui_ability_name(const app_t *a, int ability);
+const char *ui_nature_name(const app_t *a, int nature);
 
 /* Dialog action ids */
 enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES };
