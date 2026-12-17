@@ -97,7 +97,7 @@ static void t_refusals(void) {
     fx_load(save, &sv);
     gen3_box_set(&sv, 5, 5, r.payload);
     home_preflight_t pf;
-    home_preflight_withdraw(&r, &sv, 6, 6, &pf);
+    home_preflight_withdraw(&r, &sv, 6, 6, home_count_identical(&h, r.payload), &pf);
     CHECK(!pf.ok);
     CHECK(strstr(pf.reason, "identical") != NULL);
     /* corrupted checksum mon refused on deposit */
@@ -143,8 +143,76 @@ static void t_boxes_corruption(void) {
     home_close(&h);
 }
 
+/* Writes sv back to path (rebuilt image with valid checksums). */
+static void put_save(const char *path, gen3_save_t *sv) {
+    uint8_t *img; size_t n; char err[128];
+    CHECK_EQ(gen3_save_build(sv, &img, &n, err, sizeof err), 0);
+    CHECK_EQ(pk_write_file_atomic(path, img, n), 0);
+    free(img);
+}
+
+/* Saves can hold identical copies made before PokéOS (cloning glitches,
+ * found in a real user save).  Returning such a Pokémon must work; raising
+ * the number of copies (save-state trick) must not. */
+static void t_existing_clones(void) {
+    const char *root = t_tmpdir("homeclone");
+    char save[600], state[600];
+    snprintf(save, sizeof save, "%s/emerald.sav", root);
+    snprintf(state, sizeof state, "%s/state.sav", root);
+    fx_write_save(save, GEN3_GAME_E, 7);
+    gen3_save_t sv;
+    CHECK_EQ(fx_load(save, &sv), 0);
+    uint8_t mon[80];
+    memcpy(mon, gen3_box_raw(&sv, 0, 1), 80);
+    gen3_box_set(&sv, 9, 3, mon);      /* two pre-existing clones */
+    gen3_box_set(&sv, 9, 4, mon);
+    put_save(save, &sv);
+    gen3_save_free(&sv);
+
+    home_t h;
+    CHECK_EQ(home_open(&h, root), 0);
+    char a[33], b[33];
+    CHECK_EQ(home_deposit_gen3(&h, save, GEN3_GAME_E, NULL, 0, 1, -1, -1, a), 0);
+    home_record_t r;
+    CHECK_EQ(home_record_read(&h, a, &r), 0);
+    CHECK_EQ(r.copies_at_deposit, 3);
+    CHECK_EQ(home_count_identical(&h, mon), 1);
+    /* keep a copy of the save as it is now ("save state" with 2 in save) */
+    uint8_t *st; size_t stn;
+    CHECK_EQ(pk_read_file(save, &st, &stn, 1 << 20), 0);
+    CHECK_EQ(home_deposit_gen3(&h, save, GEN3_GAME_E, NULL, 9, 3, -1, -1, b), 0);
+    CHECK_EQ(home_record_read(&h, b, &r), 0);
+    CHECK_EQ(r.copies_at_deposit, 3);   /* 2 left in save + 1 in HOME */
+    /* save-state trick: restore the older save (2 copies) while HOME holds 2 */
+    CHECK_EQ(pk_write_file_atomic(state, st, stn), 0);
+    CHECK_EQ(home_withdraw_gen3(&h, a, state, GEN3_GAME_E, 5, 5), -1);
+    CHECK(strstr(h.last_error, "identical") != NULL);
+    free(st);
+    /* the real save: both come back (1 + 2 in HOME = 3, then 2 + 1 = 3) */
+    CHECK_EQ(home_withdraw_gen3(&h, a, save, GEN3_GAME_E, 0, 1), 0);
+    CHECK_EQ(home_withdraw_gen3(&h, b, save, GEN3_GAME_E, 9, 3), 0);
+    CHECK_EQ(home_count(&h), 0);
+    CHECK_EQ(fx_load(save, &sv), 0);
+    CHECK(memcmp(gen3_box_raw(&sv, 0, 1), mon, 80) == 0);
+    CHECK(memcmp(gen3_box_raw(&sv, 9, 3), mon, 80) == 0);
+    CHECK(memcmp(gen3_box_raw(&sv, 9, 4), mon, 80) == 0);
+    /* a record from before copies_at_deposit existed keeps the strict rule */
+    home_record_t old;
+    memset(&old, 0, sizeof old);
+    old.format = REC_FMT_PK3;
+    old.state = REC_COMMITTED;
+    old.payload_len = 80;
+    memcpy(old.payload, mon, 80);
+    home_preflight_t pf;
+    home_preflight_withdraw(&old, &sv, 1, 1, 1, &pf);
+    CHECK(!pf.ok);
+    gen3_save_free(&sv);
+    home_close(&h);
+}
+
 int main(void) {
     RUN(t_deposit_withdraw);
+    RUN(t_existing_clones);
     RUN(t_refusals);
     RUN(t_boxes_corruption);
     return t_report("test_home");

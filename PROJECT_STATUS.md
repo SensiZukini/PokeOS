@@ -19,7 +19,7 @@ there unless the owner asks.
 | Upstream baseline image | **built** (451 MiB, sha256 in TEST_REPORT §5) | `make image` exit 0 |
 | PokéOS image | **built** with `firmware/build.sh pokeos` from commit 792e357 (Gen I + II read-only); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
 | Real RG Nano | **never booted / never run** | – |
-| Real saves | **never tested** | – |
+| Real saves | host only: 1 English Emerald + 1 English FireRed save (owner-supplied, not in git) read fully and round-tripped through HOME byte-identically; Ruby/Sapphire/LeafGreen, Gen I/II and non-English not yet | TEST_REPORT §6 |
 
 ## Dev-container specifics (not in the repo)
 - Upstream tree: `/home/user/upstream/rgnano-os` (patched, built). Its
@@ -41,9 +41,10 @@ there unless the owner asks.
    launch a GBA and a GB/GBC game and return; battery indicator; power-off
    from the launcher; power-off during a transfer → recovery on next open;
    Gen I/II save browsing on real Red/Yellow and Crystal/Gold saves.
-2. Real-save read-only verification with user-provided saves kept out of git
-   (Gen I, II and III; `pokecore-cli inspect1/inspect2/inspect`). Only then
-   may capabilities become VERIFIED.
+2. More real saves from the owner (kept out of git): distinct Ruby, Sapphire
+   and LeafGreen saves (the ones supplied were copies of the Emerald and
+   FireRed saves), Gen I/II, non-English. Then load PokéOS-written saves in
+   the real games on the device; only then may capabilities become VERIFIED.
 3. Roadmap items (ROADMAP.md): fully Japanese UI chrome, LiveLink,
    PokéStudio.
 

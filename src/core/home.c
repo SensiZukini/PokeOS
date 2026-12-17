@@ -1,4 +1,6 @@
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include "core/home.h"
 
 #include <dirent.h>
@@ -32,7 +34,9 @@ static void seterr(home_t *h, const char *fmt, ...) {
 static void path_of(const home_t *h, char *out, size_t n, const char *fmt, const char *arg) {
     char sub[256];
     snprintf(sub, sizeof sub, fmt, arg ? arg : "");
-    snprintf(out, n, "%s/%s", h->root, sub);
+    /* A truncated path could name a different file: return "" instead so
+     * the following open/rename fails cleanly. */
+    if ((size_t)snprintf(out, n, "%s/%s", h->root, sub) >= n) out[0] = 0;
 }
 
 static bool valid_uuid(const char *u) {
@@ -51,7 +55,8 @@ static size_t rec_encode(const home_record_t *r, uint8_t *b) {
     b[10] = r->source_box; b[11] = r->source_slot;
     wr32(b + 12, (uint32_t)r->created); wr32(b + 16, (uint32_t)(r->created >> 32));
     memcpy(b + 20, r->uuid, HOME_UUID_LEN);
-    strncpy((char *)b + 52, r->source_game, 47);
+    memcpy(b + 52, r->source_game, strnlen(r->source_game, 47));
+    b[99] = r->copies_at_deposit;   /* was always 0: older readers ignore it */
     memcpy(b + 100, r->source_save_sha1, 20);
     wr16(b + 120, r->payload_len);
     memcpy(b + REC_HDR, r->payload, r->payload_len);
@@ -72,6 +77,7 @@ static int rec_decode(const uint8_t *b, size_t len, home_record_t *r) {
     memcpy(r->uuid, b + 20, HOME_UUID_LEN);
     r->uuid[HOME_UUID_LEN] = 0;
     memcpy(r->source_game, b + 52, 47);
+    r->copies_at_deposit = b[99];
     memcpy(r->source_save_sha1, b + 100, 20);
     r->payload_len = pl;
     memcpy(r->payload, b + REC_HDR, pl);
@@ -319,7 +325,39 @@ void home_preflight_deposit(const gen3_save_t *sv, int box, int slot, home_prefl
     pf->ok = true;
 }
 
-void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int box, int slot, home_preflight_t *pf) {
+static int count_in_save(const gen3_save_t *sv, const uint8_t *payload, int *first_box) {
+    int n = 0;
+    *first_box = -1;
+    for (int b = 0; b < GEN3_BOXES; b++)
+        for (int s = 0; s < GEN3_BOX_SLOTS; s++)
+            if (memcmp(gen3_box_raw(sv, b, s), payload, GEN3_PK3_BOX_SIZE) == 0) { if (*first_box < 0) *first_box = b; n++; }
+    for (int i = 0; i < sv->party_count; i++)
+        if (memcmp(sv->party[i], payload, GEN3_PK3_BOX_SIZE) == 0) { if (*first_box < 0) *first_box = GEN3_BOXES; n++; }
+    return n;
+}
+
+int home_count_identical(const home_t *h, const uint8_t payload[GEN3_PK3_BOX_SIZE]) {
+    int n = 0;
+    for (int b = 0; b < h->nboxes; b++)
+        for (int s = 0; s < HOME_BOX_SLOTS; s++) {
+            if (!h->boxes[b].slot[s][0]) continue;
+            home_record_t r;
+            if (home_record_read(h, h->boxes[b].slot[s], &r) == 0 && r.payload_len == GEN3_PK3_BOX_SIZE &&
+                memcmp(r.payload, payload, GEN3_PK3_BOX_SIZE) == 0)
+                n++;
+        }
+    return n;
+}
+
+/* Duplication guard.  A save may already hold identical copies of a
+ * Pokémon (made before PokéOS, e.g. by an in-game cloning glitch).  The
+ * record remembers how many copies existed in that save + HOME when it was
+ * deposited; a withdrawal is refused only if it would raise that total, e.g.
+ * after an older save state that still contains the deposited Pokémon was
+ * loaded.  Records without that count (older versions) keep the strict rule:
+ * no identical copy may be in the destination save. */
+void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int box, int slot, int home_identical,
+                             home_preflight_t *pf) {
     memset(pf, 0, sizeof *pf);
     if (r->format != REC_FMT_PK3 || r->payload_len != GEN3_PK3_BOX_SIZE) {
         snprintf(pf->reason, sizeof pf->reason, "Record format is not compatible with Gen III."); return;
@@ -331,17 +369,18 @@ void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int 
     gen3_pk3_t p;
     gen3_pk3_parse(r->payload, &p);
     if (!p.checksum_ok || !p.national) { snprintf(pf->reason, sizeof pf->reason, "Stored Pokémon data failed validation."); return; }
-    for (int b = 0; b < GEN3_BOXES; b++)
-        for (int s = 0; s < GEN3_BOX_SLOTS; s++)
-            if (memcmp(gen3_box_raw(sv, b, s), r->payload, GEN3_PK3_BOX_SIZE) == 0) {
-                snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save (box %d). Refusing to duplicate.", b + 1);
-                return;
-            }
-    for (int i = 0; i < sv->party_count; i++)
-        if (memcmp(sv->party[i], r->payload, GEN3_PK3_BOX_SIZE) == 0) {
-            snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save's party. Refusing to duplicate.");
+    int first_box;
+    int in_save = count_in_save(sv, r->payload, &first_box);
+    if (in_save > 0) {
+        if (home_identical < 1) home_identical = 1;
+        if (r->copies_at_deposit == 0 || in_save + home_identical > r->copies_at_deposit) {
+            if (first_box == GEN3_BOXES)
+                snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save's party. Refusing to duplicate.");
+            else
+                snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save (box %d). Refusing to duplicate.", first_box + 1);
             return;
         }
+    }
     pf->ok = true;
 }
 
@@ -392,6 +431,10 @@ int home_deposit_gen3(home_t *h, const char *save_path, gen3_game_t hint, const 
     r.source_slot = (uint8_t)slot;
     r.payload_len = GEN3_PK3_BOX_SIZE;
     memcpy(r.payload, gen3_box_raw(&sv, box, slot), GEN3_PK3_BOX_SIZE);
+    {
+        int fb, total = count_in_save(&sv, r.payload, &fb) + home_count_identical(h, r.payload);
+        r.copies_at_deposit = (uint8_t)(total > 255 ? 255 : total);
+    }
 
     txn_journal_t j;
     journal_path(h, jp, sizeof jp);
@@ -455,7 +498,7 @@ int home_withdraw_gen3(home_t *h, const char *uuid, const char *save_path, gen3_
     char hex[41], jp[700], backup[700], num[32];
     if (load_save(h, save_path, hint, &sv, pre) != 0) return -1;
     home_preflight_t pf;
-    home_preflight_withdraw(&r, &sv, box, slot, &pf);
+    home_preflight_withdraw(&r, &sv, box, slot, home_count_identical(h, r.payload), &pf);
     if (!pf.ok) { seterr(h, "%s", pf.reason); gen3_save_free(&sv); return -1; }
     long long need = 4LL * (long long)sv.size;
     long long fs1 = pk_free_space(h->root), fs2 = pk_free_space(save_path);

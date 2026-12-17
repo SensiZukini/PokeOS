@@ -13,7 +13,7 @@
 | Settings | 9 original themes, Save writes (off by default, confirmation), Japanese names, spoiler-free Pokédex, export diagnostics, About/licenses |
 | Save backups | Per-game list of automatic backups (sequence-numbered, newest 30 kept); restore validates the backup, backs up the current save first, replaces atomically and verifies |
 | Recovery | Interrupted transfers completed or rolled back at next PICO HOME open |
-| pokecore-cli | identify, inspect, inspect1 (Gen I), inspect2 (Gen II), synth-save, synth-save1, synth-save2, deposit, withdraw, recover, home-list, vault-list, demo |
+| pokecore-cli | identify, inspect, inspect1 (Gen I), inspect2 (Gen II), synth-save, synth-save1, synth-save2, sps-extract (SharkPort → raw save), deposit, withdraw, recover, home-list, vault-list, demo |
 
 ## Not in the UI (candidates; see ROADMAP.md)
 LiveLink, PokéStudio desktop app, Gen I/II transfers, Japanese Gen I/II saves, fully Japanese UI chrome (menus are English; Pokémon data names can be Japanese),

@@ -8,6 +8,7 @@
  *   pokecore-cli synth-save OUT [rs|e|frlg] [TRAINER]
  *   pokecore-cli synth-save1 OUT [TRAINER]
  *   pokecore-cli synth-save2 OUT [gs|c] [TRAINER]
+ *   pokecore-cli sps-extract IN.sps OUT.sav     (SharkPort -> raw save)
  *   pokecore-cli home-list ROOT
  *   pokecore-cli deposit ROOT SAVE BOX SLOT [rs|e|frlg]
  *   pokecore-cli withdraw ROOT UUID SAVE BOX SLOT [rs|e|frlg]
@@ -28,6 +29,7 @@
 #include "core/home.h"
 #include "core/library.h"
 #include "core/rom.h"
+#include "core/sharkport.h"
 #include "core/util.h"
 #include "core/vault.h"
 #include "data/gen2_data.h"
@@ -382,8 +384,20 @@ static int cmd_demo(const char *dir) {
     return 0;
 }
 
+static int cmd_sps_extract(const char *in, const char *out) {
+    uint8_t *buf;
+    size_t len;
+    if (pk_read_file(in, &buf, &len, 4 << 20) != 0) { fprintf(stderr, "cannot read %s\n", in); return 1; }
+    sps_info_t si;
+    if (sps_parse(buf, len, &si) != 0) { fprintf(stderr, "not a SharkPort GBA save\n"); free(buf); return 1; }
+    int rc = pk_write_file_atomic(out, si.data, si.data_len);
+    printf("title=%s code=%s date=%s save=%zu bytes -> %s\n", si.title, si.game_code, si.date, si.data_len, rc ? "write failed" : out);
+    free(buf);
+    return rc ? 1 : 0;
+}
+
 static int usage(void) {
-    fprintf(stderr, "usage: pokecore-cli identify|inspect|inspect1|inspect2|synth-save|synth-save1|synth-save2|home-list|deposit|withdraw|recover|vault-list|demo ...\n");
+    fprintf(stderr, "usage: pokecore-cli identify|inspect|inspect1|inspect2|synth-save|synth-save1|synth-save2|sps-extract|home-list|deposit|withdraw|recover|vault-list|demo ...\n");
     return 64;
 }
 
@@ -405,6 +419,7 @@ int main(int argc, char **argv) {
         synth(argv[2], g ? g : GEN3_GAME_E, argc > 4 ? argv[4] : "SYNTH", 12345, 0);
         return 0;
     }
+    if (!strcmp(c, "sps-extract") && argc >= 4) return cmd_sps_extract(argv[2], argv[3]);
     if (!strcmp(c, "home-list") && argc >= 3) return cmd_home_list(argv[2]);
     if (!strcmp(c, "deposit") && argc >= 6) return cmd_deposit(argc, argv);
     if (!strcmp(c, "withdraw") && argc >= 7) return cmd_withdraw(argc, argv);

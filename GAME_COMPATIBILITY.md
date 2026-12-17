@@ -5,7 +5,11 @@ Source of truth: `src/core/rom.c` registry. Status meanings:
 **Experimental** = implemented and tested on synthetic fixtures only;
 **Not supported** = hidden/blocked in the UI.
 
-Nothing is *Verified* yet. "Play" means the stock FunKey-OS emulator is
+Nothing is *Verified* yet. Real-save evidence so far (host only, see
+TEST_REPORT §6): one English Emerald and one English FireRed save read
+completely and survived a full PC → HOME → PC round trip byte-identically.
+Both stay Experimental until the written saves have been loaded by the real
+game on the device. "Play" means the stock FunKey-OS emulator is
 launched; it has not yet been exercised by PokéOS on a device.
 
 | Games (identified by header) | Core | Play | Trainer / party / boxes / dex (read) | PICO HOME transfers |

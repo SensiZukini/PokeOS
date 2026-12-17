@@ -3,6 +3,7 @@
 #include "core/util.h"
 #include "testlib.h"
 #include "core/vault.h"
+#include "core/sharkport.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -87,8 +88,43 @@ static void t_vault(void) {
     CHECK(strstr(w, ".restored-") != NULL);
 }
 
+/* Synthetic SharkPort container (no real save data). */
+static size_t put_str(uint8_t *b, const char *s) {
+    uint32_t n = (uint32_t)strlen(s);
+    b[0] = (uint8_t)n; b[1] = (uint8_t)(n >> 8); b[2] = 0; b[3] = 0;
+    memcpy(b + 4, s, n);
+    return 4 + n;
+}
+static void t_sharkport(void) {
+    static uint8_t b[1024];
+    memset(b, 0, sizeof b);
+    size_t o = put_str(b, "SharkPortSave");
+    b[o + 2] = 0x0F; o += 4;
+    o += put_str(b + o, "POKEMON EMER");
+    o += put_str(b + o, "1/2/2026 3:04:05 PM");
+    o += put_str(b + o, "");
+    uint32_t pl = 0x1C + 256;
+    b[o] = (uint8_t)pl; b[o + 1] = (uint8_t)(pl >> 8); o += 4;
+    memcpy(b + o, "POKEMON EMERBPEE", 16);
+    for (int i = 0; i < 256; i++) b[o + 0x1C + i] = (uint8_t)i;
+    size_t total = o + pl + 4;
+    sps_info_t si;
+    CHECK_EQ(sps_parse(b, total, &si), 0);
+    CHECK_STR(si.title, "POKEMON EMER");
+    CHECK_STR(si.date, "1/2/2026 3:04:05 PM");
+    CHECK_STR(si.game_code, "BPEE");
+    CHECK_EQ(si.data_len, 256);
+    CHECK(si.data == b + o + 0x1C && si.data[255] == 255);
+    CHECK_EQ(sps_parse(b, o + 10, &si), -1);         /* truncated payload */
+    b[4] = 'X';
+    CHECK_EQ(sps_parse(b, total, &si), -1);          /* wrong magic */
+    uint8_t junk[3] = {1, 2, 3};
+    CHECK_EQ(sps_parse(junk, 3, &si), -1);
+}
+
 int main(void) {
     RUN(t_hashes);
+    RUN(t_sharkport);
     RUN(t_vault);
     RUN(t_files);
     return t_report("test_util");

@@ -16,3 +16,4 @@
 | B-012 | Gen II: non-English European saves are expected to share the English layout but only English is confirmed; accented characters outside the English charmap show "?" | open |
 | B-013 | Gen II: Japanese and Korean saves are not supported (rejected by validation, not misread) | by design |
 | B-014 | Gen I: non-English European saves are expected to share the English layout but only English is confirmed; Japanese saves are not supported (rejected by validation) | open / by design |
+| B-015 | (fixed) Real-save finding: withdrawing a Pokémon was refused as a "duplicate" when the save already held identical copies made before PokéOS (cloning glitch), so it could not go back to its own save. HOME records now store how many identical copies existed (save + HOME) at deposit; a withdrawal is refused only if it would raise that number | fixed |

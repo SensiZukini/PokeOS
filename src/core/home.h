@@ -31,6 +31,10 @@ typedef struct {
     char source_game[48];        /* registry id or gen3 layout name */
     uint8_t source_save_sha1[20];
     uint8_t source_box, source_slot;
+    /* Identical copies (same 80-byte payload) in the source save plus HOME
+     * when this record was deposited, this one included; 0 = unknown (records
+     * from before this field existed).  Used by the duplication guard. */
+    uint8_t copies_at_deposit;
     uint16_t payload_len;
     uint8_t payload[GEN3_PK3_PARTY_SIZE];
 } home_record_t;
@@ -81,6 +85,10 @@ typedef struct {
     char reason[160];
 } home_preflight_t;
 void home_preflight_deposit(const gen3_save_t *sv, int box, int slot, home_preflight_t *pf);
-void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int box, int slot, home_preflight_t *pf);
+/* home_identical: committed HOME records with the same payload, r included
+ * (home_count_identical). */
+void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int box, int slot, int home_identical,
+                             home_preflight_t *pf);
+int home_count_identical(const home_t *h, const uint8_t payload[GEN3_PK3_BOX_SIZE]);
 
 #endif

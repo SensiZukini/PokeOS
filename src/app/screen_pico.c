@@ -234,7 +234,7 @@ static void start_withdraw(app_t *a) {
     int b, s;
     if (find_empty_game_slot(&b, &s, gen3_current_box(&sv)) != 0) { app_toast(a, "The destination boxes are full.", true); load_source(a); return; }
     home_preflight_t pf;
-    home_preflight_withdraw(&r, &sv, b, s, &pf);
+    home_preflight_withdraw(&r, &sv, b, s, home_count_identical(&a->home, r.payload), &pf);
     load_source(a);
     if (!pf.ok) { app_toast(a, pf.reason, true); return; }
     snprintf(pend_uuid, sizeof pend_uuid, "%s", r.uuid);
