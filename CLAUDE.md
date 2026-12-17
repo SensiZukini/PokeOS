@@ -5,6 +5,11 @@ DECISIONS.md and ARCHITECTURE.md. The original specification is the
 "PokéOS Complete Master Prompt" supplied by the user (not in the repo);
 its rules are summarised below and must keep being followed.
 
+## Repository
+Work happens in the **private** repository `SensiZukini/pokeosprivate`.
+The public `SensiZukini/PokeOS` holds an older snapshot; do not push there
+unless the owner asks (they chose private on 2026-12-17).
+
 ## Non-negotiable rules
 - Never flash, format or repartition a physical drive without the user's
   explicit selection and approval. Builds produce image files only.
