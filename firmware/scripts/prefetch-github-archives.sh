@@ -42,3 +42,16 @@ if [ ! -s "$DL/openal/openal-soft-1.8.466.tar.bz2" ]; then
     git -C "$d" archive --format=tar --prefix=openal-soft-1.8.466/ FETCH_HEAD | bzip2 -9 > "$DL/openal/openal-soft-1.8.466.tar.bz2"
     echo "made $DL/openal/openal-soft-1.8.466.tar.bz2 ($(git -C "$d" rev-parse FETCH_HEAD))"
 fi
+# fonts-droid comes from android.googlesource.com "+archive" (unreachable
+# from some networks; Buildroot skips its hash because googlesource archives
+# are not reproducible). Same tree from GitHub's AOSP mirror, blobs fetched
+# lazily so only data/fonts is downloaded.
+if [ ! -s "$DL/fonts-droid/fonts.tar.gz" ]; then
+    mkdir -p "$DL/fonts-droid"
+    d="$WORK/droid"
+    git init -q "$d"
+    git -C "$d" fetch -q --depth 1 --filter=blob:none https://github.com/aosp-mirror/platform_frameworks_base.git \
+        074990596701553b8b51ff22290453de522f0d15
+    git -C "$d" archive --format=tar FETCH_HEAD:data/fonts | gzip -n > "$DL/fonts-droid/fonts.tar.gz"
+    echo "made $DL/fonts-droid/fonts.tar.gz (aosp-mirror 07499059 data/fonts)"
+fi

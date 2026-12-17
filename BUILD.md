@@ -31,7 +31,14 @@ the SDK is only a development convenience.
 
 ## Firmware image
 Requirements: Buildroot host deps (build-essential, git, rsync, bc, cpio,
-unzip, wget, python3, file), ~15 GB disk, several hours on first build.
+unzip, wget, python3, file), `squashfs-tools`, ~15 GB disk, several hours on
+first build (≈40 min on a fast 2026 machine), and the FunKey SDK 2.3.0
+reachable as `/opt/FunKey-sdk` (e.g. `ln -s /opt/FunKey-sdk-2.3.0
+/opt/FunKey-sdk`). Upstream's `gmu` package compiles its bundled FLAC and
+WavPack with that prebuilt SDK rather than Buildroot's toolchain: its
+`./configure --host=arm-funkey-linux-musleabihf` silently falls back to the
+host compiler (and then fails on ARM assembly) when the SDK is not on
+`PATH`. `build.sh` checks both and puts `/opt/FunKey-sdk/bin` on `PATH`.
 
     firmware/build.sh baseline      # unmodified upstream image (reference)
     firmware/build.sh pokeos        # image with PokéOS as default frontend
@@ -41,7 +48,7 @@ What `build.sh` does:
 2. (pokeos) applies `firmware/patches/0001-frontend-add-pokeos.patch` (frontend `pokeos`, made default) and `0002-makefile-optional-pokeos-external.patch`;
 3. enables `BR2_PACKAGE_POKEOS` from `firmware/external` (BR2_EXTERNAL `POKEOS`);
 4. `HTTPS_MIRRORS=1` forces HTTPS Buildroot/GNU/kernel mirrors (needed behind HTTPS-only proxies);
-5. pre-seeds GitHub `/archive/` tarballs with `git archive` (`firmware/scripts/prefetch-github-archives.sh`) for networks that refuse those URLs;
+5. pre-seeds GitHub `/archive/` tarballs with `git archive` (`firmware/scripts/prefetch-github-archives.sh`) for networks that refuse those URLs, and the `fonts-droid` tarball (normally from android.googlesource.com) from GitHub's AOSP mirror at the same commit;
 6. runs upstream `make image` → `images/FunKey-sdcard-DrUm78_RG_Nano.img` and writes its `.sha256`.
 
 Restricted-network note: if `openal-soft.org` is unreachable, the prefetch

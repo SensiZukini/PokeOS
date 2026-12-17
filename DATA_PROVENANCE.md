@@ -3,6 +3,8 @@
 | Item | Source | Pin | License / basis |
 |---|---|---|---|
 | `src/data/gen3_data.c` species stats, types, abilities ids, growth, egg groups, item ids, charmaps | pret/pokeemerald | 6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516 | No license file. Only factual tables (numbers/ids/code points) extracted by `tools/gen_gen3_data.py`; no code or assets. Risk noted: owner should review before public release. |
+| `src/data/gen2_data.c` Gen II item index → name | pret/pokecrystal `data/items/names.asm` (+ PokeAPI casing) | 96e5274b540c3b7f82be6622c18b6c419ea81f72 | Factual name list only, via `tools/gen_gen2_data.py`; same review note as pokeemerald. |
+| Gen II save offsets (`src/core/gen2.c`) | symbol tables of pret/pokegold 5141f8d2 / pret/pokecrystal 96e5274b built with rgbds 1.0.4 | see docs/GEN2_SAVE_LAYOUT.md | Numbers only; the built ROMs were deleted and are not distributed. |
 | Species, move, ability, nature, type names (EN + JA) | PokeAPI/pokeapi CSVs | 8ad646541e6b13fd4a51734ea7444bfd4da224be | BSD-3-Clause, LICENSES/PokeAPI-BSD-3-Clause.txt. Names are trademarks of their owners. |
 | Fonts 6×12, 8×16, 12×24 | fcambus/spleen | 64aa9c9e (see font_data.c header) | BSD-2-Clause, LICENSES/Spleen-BSD-2-Clause.txt |
 | Japanese glyphs (kana + every character in the JP name tables), 12×12 and 16×16 | Shinonome shnmk12/shnmk16 via Ubuntu `xfonts-shinonome` 1:0.9.11-7 | – | Public domain (authors waive enforcement), LICENSES/Shinonome-PublicDomain.txt |

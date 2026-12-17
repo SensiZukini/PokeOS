@@ -14,3 +14,6 @@
 | D-010 | Project license not chosen yet | The repository owner must choose; LICENSE says so. Blocker for any public release. |
 | D-011 | GitHub `/archive/` tarballs pre-seeded via `git archive` (prefetch script) | Build environment proxy refuses archive endpoints; trees are identical, tarball bytes differ. |
 | D-012 | Settings: Japanese names toggle and spoiler-free Pokédex | Japanese names became shippable once glyph coverage was complete and tested. |
+| D-013 | Gen II adapter is read-only first; offsets taken from symbol tables of locally built pret/pokegold and pret/pokecrystal (ROMs deleted after reading `.sym`) | Exact offsets instead of wiki recollection. Read-only removes any risk to real Gen II saves until real-save evidence exists; every load requires valid check values + checksum (main, else backup). |
+| D-014 | Japanese Gold/Silver/Crystal are separate, launch-only registry entries selected by the header destination code | Their save layout differs; the international adapter must never be applied to them. |
+| D-015 | Gen II species/move/base-stat/gender data reuse the Gen III tables (national ids equal Gen II indices, values unchanged for #1–251); only items get a Gen II table | Avoids a second copy of the same facts; tests cover the Gen II stat and gender formulas. |

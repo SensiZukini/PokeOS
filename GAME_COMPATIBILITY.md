@@ -13,7 +13,19 @@ launched; it has not yet been exercised by PokéOS on a device.
 | Ruby, Sapphire, Emerald, FireRed, LeafGreen — English (USA/EUR codes `AXVE AXPE AXVP AXPP BPEE BPEP BPRE BPGE BPRP BPGP`) | gpSP | Experimental | Experimental | Experimental (requires Settings › Save writes) |
 | Same games — Japanese, German, French, Italian, Spanish | gpSP | Experimental | Experimental | Not supported |
 | Red, Blue, Yellow (intl), Green (JP) | Gambatte | Experimental | Not supported | Not supported |
-| Gold, Silver, Crystal (intl) | Gambatte | Experimental | Not supported | Not supported |
+| Gold, Silver, Crystal — international (cartridge destination code ≠ Japan) | Gambatte | Experimental | Experimental, **read-only** | Not supported (view only in PICO HOME) |
+| Gold, Silver, Crystal — Japanese (destination code Japan) | Gambatte | Experimental | Not supported | Not supported |
+
+Gen II notes: the international layout was taken from pret/pokegold
+(Gold and Silver have byte-identical save layouts) and pret/pokecrystal
+symbol tables — see docs/GEN2_SAVE_LAYOUT.md. Header titles do not reveal
+the language of international cartridges; English, French, German, Italian
+and Spanish releases are believed to share the layout but only the English
+layout is confirmed by pret. A save is used only if its check values and
+checksum match (main copy, else the backup copy), so a different layout
+(Japanese, Korean, unknown hacks) is reported as "No valid save found"
+instead of being misread. Accented characters outside the English charmap
+show as "?". PokéOS has no Gen II write path at all.
 
 Unrecognised ROMs and archives are ignored by the library. ROM hacks keep
 their base game header and are therefore treated as the base game for

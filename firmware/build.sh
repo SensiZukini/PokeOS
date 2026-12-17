@@ -19,6 +19,16 @@ WORK="${WORK:-$HERE/work/rgnano-os}"
 
 log() { echo "[pokeos-build] $*"; }
 
+# Upstream's gmu package builds with a prebuilt FunKey SDK expected at
+# /opt/FunKey-sdk (its ./configure --host=arm-funkey-linux-musleabihf falls
+# back to the host compiler, and fails, when that toolchain is not on PATH)
+# and needs mksquashfs on the host.
+if [ ! -x /opt/FunKey-sdk/bin/arm-funkey-linux-musleabihf-gcc ]; then
+    log "missing /opt/FunKey-sdk (FunKey SDK 2.3.0; see BUILD.md)"; exit 1
+fi
+command -v mksquashfs >/dev/null || { log "missing mksquashfs (squashfs-tools)"; exit 1; }
+export PATH="/opt/FunKey-sdk/bin:$PATH"
+
 if [ ! -d "$WORK/.git" ]; then
     log "cloning $UPSTREAM_URL ($UPSTREAM_BRANCH)"
     mkdir -p "$(dirname "$WORK")"

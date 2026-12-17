@@ -11,3 +11,7 @@
 | B-007 | Emulator save states can reintroduce a transferred Pokémon (duplication) if loaded after a transfer | documented in confirmation dialog |
 | B-009 | (fixed) backups named by wall-clock time could sort wrongly within one second or after a clock reset, letting retention delete the newest backups; now sequence-numbered | fixed |
 | B-008 | `-Wformat-truncation` warnings in a few snprintf calls (messages truncated, no overflow) | cosmetic |
+| B-010 | (fixed) Makefile had no header dependencies: after `app.h` changed, stale objects used the old `app_t` layout (ASan global-buffer-overflow in the headless demo). Now `-MMD -MP` | fixed |
+| B-011 | (fixed) Summary › Stats drew the EXP line below the panel, hidden by the footer | fixed |
+| B-012 | Gen II: non-English European saves are expected to share the English layout but only English is confirmed; accented characters outside the English charmap show "?" | open |
+| B-013 | Gen II: Japanese and Korean saves are not supported (rejected by validation, not misread) | by design |
