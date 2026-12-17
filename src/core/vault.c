@@ -39,9 +39,12 @@ int vault_list(const char *root, const char *label, vault_entry_t *out, int max)
         size_t l = strlen(de->d_name);
         if (l < 5 || strcmp(de->d_name + l - 4, ".sav") != 0) continue;
         if (n == cap) { cap *= 2; vault_entry_t *t = realloc(all, sizeof *all * (size_t)cap); if (!t) break; all = t; }
-        vault_entry_t *e = &all[n++];
-        snprintf(e->name, sizeof e->name, "%s", de->d_name);
-        snprintf(e->path, sizeof e->path, "%s/%s", dir, de->d_name);
+        vault_entry_t *e = &all[n];
+        /* PokéOS never writes names this long; skip rather than truncate. */
+        if ((size_t)snprintf(e->name, sizeof e->name, "%s", de->d_name) >= sizeof e->name ||
+            (size_t)snprintf(e->path, sizeof e->path, "%s/%s", dir, de->d_name) >= sizeof e->path)
+            continue;
+        n++;
         struct stat st;
         if (stat(e->path, &st) == 0) { e->size = st.st_size; e->mtime = st.st_mtime; }
     }

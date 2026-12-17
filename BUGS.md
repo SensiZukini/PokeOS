@@ -10,7 +10,7 @@
 | B-006 | Clock is hidden unless the system time looks set (year ≥ 2024) | by design |
 | B-007 | Emulator save states can reintroduce a transferred Pokémon (duplication) if loaded after a transfer | documented in confirmation dialog |
 | B-009 | (fixed) backups named by wall-clock time could sort wrongly within one second or after a clock reset, letting retention delete the newest backups; now sequence-numbered | fixed |
-| B-008 | `-Wformat-truncation` warnings in a few snprintf calls (messages truncated, no overflow) | cosmetic |
+| B-008 | (fixed) `-Wformat-truncation` warnings: a ROM file name longer than the library buffer would have been truncated and resolved to the wrong save path. Such ROMs (and over-long vault/journal entries) are now skipped instead (`skipped_long_names` in diagnostics); the build has no warnings | fixed |
 | B-010 | (fixed) Makefile had no header dependencies: after `app.h` changed, stale objects used the old `app_t` layout (ASan global-buffer-overflow in the headless demo). Now `-MMD -MP` | fixed |
 | B-011 | (fixed) Summary › Stats drew the EXP line below the panel, hidden by the footer | fixed |
 | B-012 | Gen II: non-English European saves are expected to share the English layout but only English is confirmed; accented characters outside the English charmap show "?" | open |

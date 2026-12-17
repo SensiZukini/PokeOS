@@ -44,9 +44,7 @@ there unless the owner asks.
 2. Real-save read-only verification with user-provided saves kept out of git
    (Gen I, II and III; `pokecore-cli inspect1/inspect2/inspect`). Only then
    may capabilities become VERIFIED.
-3. Remaining format-truncation warnings in txn.c / vault.c / library.c /
-   gen3_synth.c (harmless, snprintf-bounded) — tidy.
-4. Roadmap items (ROADMAP.md): fully Japanese UI chrome, LiveLink,
+3. Roadmap items (ROADMAP.md): fully Japanese UI chrome, LiveLink,
    PokéStudio.
 
 ## Open decisions for the user

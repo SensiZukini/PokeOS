@@ -59,8 +59,10 @@ int txn_load(txn_journal_t *j, const char *path) {
         *eq = 0;
         if (!header) { header = strcmp(line, "pokeos-journal") == 0; continue; }
         if (j->nkv < TXN_MAX_KV) {
-            snprintf(j->key[j->nkv], sizeof j->key[0], "%s", line);
-            snprintf(j->val[j->nkv], sizeof j->val[0], "%s", eq + 1);
+            /* keys/values PokéOS writes always fit; ignore anything else */
+            if ((size_t)snprintf(j->key[j->nkv], sizeof j->key[0], "%s", line) >= sizeof j->key[0] ||
+                (size_t)snprintf(j->val[j->nkv], sizeof j->val[0], "%s", eq + 1) >= sizeof j->val[0])
+                continue;
             j->nkv++;
         }
     }

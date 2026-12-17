@@ -18,8 +18,9 @@ static void write_diagnostics(app_t *a) {
 #define P(...) do { if (n < sizeof buf) n += (size_t)snprintf(buf + n, sizeof buf - n, __VA_ARGS__); } while (0)
     P("PokéOS diagnostics\nversion=%s\ntime=%lld\n", POKEOS_VERSION, (long long)now);
     P("data_root=%s\nsave_writes=%d\ntheme=%s\n", a->data_root, a->cfg.experimental_writes, theme_get(a->cfg.theme)->name);
-    P("games=%d skipped_unrecognised=%d skipped_archives=%d\n", a->lib ? a->lib->count : 0,
-      a->lib ? a->lib->skipped_unrecognised : 0, a->lib ? a->lib->skipped_archives : 0);
+    P("games=%d skipped_unrecognised=%d skipped_archives=%d skipped_long_names=%d\n", a->lib ? a->lib->count : 0,
+      a->lib ? a->lib->skipped_unrecognised : 0, a->lib ? a->lib->skipped_archives : 0,
+      a->lib ? a->lib->skipped_long_names : 0);
     for (int i = 0; a->lib && i < a->lib->count; i++) {
         const lib_game_t *g = &a->lib->games[i];
         P("game id=%s file=%s header_ok=%d save=%s ambiguous=%d\n", g->rom.entry->id, g->file, g->rom.header_ok,

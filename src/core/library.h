@@ -22,6 +22,7 @@ typedef struct {
     int count;
     lib_game_t games[LIB_MAX_GAMES];
     int skipped_unrecognised;
+    int skipped_long_names;   /* name/path too long for the library buffers */
     int skipped_archives;
 } library_t;
 

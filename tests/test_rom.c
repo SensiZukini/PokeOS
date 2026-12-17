@@ -100,7 +100,7 @@ static void t_identify(void) {
 
 static void t_library(void) {
     const char *root = t_tmpdir("lib");
-    char d1[600], d2[600], p[700], home[600];
+    char d1[600], d2[600], p[900], home[600];
     snprintf(d1, sizeof d1, "%s/Game Boy Advance", root);
     snprintf(d2, sizeof d2, "%s/Game Boy", root);
     snprintf(home, sizeof home, "%s/home", root);
@@ -116,12 +116,20 @@ static void t_library(void) {
     /* existing picoarch save for Emerald */
     snprintf(p, sizeof p, "%s/.picoarch/data/gpsp", home); pk_mkdirs(p);
     snprintf(p, sizeof p, "%s/.picoarch/data/gpsp/Pokemon Emerald.sav", home); pk_write_file_atomic(p, "x", 1);
+    /* a ROM whose file name does not fit the library buffer is skipped,
+     * never truncated (a truncated name would resolve the wrong save) */
+    char longname[200];
+    memset(longname, 'L', 190);
+    memcpy(longname + 190, ".gba", 5);
+    make_gba(rom, "POKEMON EMER", "BPEE", 0);
+    snprintf(p, sizeof p, "%s/%s", d1, longname); pk_write_file_atomic(p, rom, sizeof rom);
     library_t *lib = malloc(sizeof *lib);
     library_paths_t lp = {{d1, d2}, 2, home};
     library_scan(lib, &lp);
     CHECK_EQ(lib->count, 2);
     CHECK_EQ(lib->skipped_unrecognised, 1);
     CHECK_EQ(lib->skipped_archives, 1);
+    CHECK_EQ(lib->skipped_long_names, 1);
     CHECK_STR(lib->games[0].rom.entry->title, "Pokémon Blue");    /* Gen I sorts first */
     CHECK(strstr(lib->games[1].save_path, "gpsp/Pokemon Emerald.sav") != NULL);
     CHECK(!lib->games[1].save_ambiguous);

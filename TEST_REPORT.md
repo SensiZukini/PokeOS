@@ -13,9 +13,9 @@ RG Nano yet.** All save data is synthetic.
 | test_gen3 | 864 | pass | data tables, EXP curves, PK3 decrypt/encrypt round-trip (48 PIDs/all substruct orders), shiny, tamper detection, stat formula, EN/JP text codec, E/FRLG/RS detection across 14 sector rotations, slot fallback on corruption, rejection of truncated/blank/both-corrupt saves, rebuild verification, mutation fuzzing |
 | test_home | 47 | pass | deposit/withdraw, preflight (empty, bad checksum, bad egg, duplicates), box rebuild from records, hint mismatch refusal |
 | test_txn | 167 | pass | 26 injected power-loss points (each journal phase of deposit and withdraw, atomic-rename faults 1–6, torn save write); every scenario ends with exactly one copy of the Pokémon, no journal left, no needs_attention |
-| test_rom | 45 | pass | GBA/GB header identification, registry, capability flags, Japanese vs international R/B/Y and GSC by destination code, library scan, save resolution, ambiguity flag |
+| test_rom | 46 | pass | GBA/GB header identification, registry, capability flags, Japanese vs international R/B/Y and GSC by destination code, library scan, save resolution, ambiguity flag, over-long ROM file names skipped (never truncated) |
 | test_ui | 40 | pass | glyph coverage of every EN+JP species/move/ability/nature name, Gen II/III item names, both Gen III charmaps, the Gen II charmap and every registry title in all 3 font sizes; scripted UI: backup restore, writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders; Gen II: Crystal box browsed read-only in PICO HOME, summary data, X with writes enabled changes nothing (save SHA-1 unchanged, HOME empty); Gen I: Red box browsed read-only, summary data incl. stored Gen I types, X refused with writes enabled, trainer/dex/info screens render, save SHA-1 unchanged |
-| **Total** | **3535** | **pass** | |
+| **Total** | **3536** | **pass** | |
 
 ## 2. ARM build
 `make arm` with FunKey SDK 2.3.0 (GCC 10.2, musl, armv7-a/neon-vfpv4/hard-float):
@@ -24,7 +24,7 @@ RG Nano yet.** All save data is synthetic.
 
 ## 3. ARM binaries under QEMU user mode (`make arm-test`, qemu-arm 8.2.2)
 test_util 37, test_gen3 864, test_gen2 2122, test_gen1 213, test_home 47,
-test_txn 167, test_rom 45 — all pass (3495 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
+test_txn 167, test_rom 46 — all pass (3496 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
 store read back identically by the x86 build (format is endian-stable).
 `pokeos --version` runs under QEMU. The SDL UI itself was not run under QEMU
 (no display).

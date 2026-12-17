@@ -80,8 +80,12 @@ void library_scan(library_t *lib, const library_paths_t *p) {
             if (!has_ext(de->d_name, rom_exts)) continue;
             lib_game_t *g = &lib->games[lib->count];
             memset(g, 0, sizeof *g);
-            snprintf(g->path, sizeof g->path, "%s/%s", p->rom_dirs[d], de->d_name);
-            snprintf(g->file, sizeof g->file, "%s", de->d_name);
+            /* A truncated name would point at the wrong save file: skip it. */
+            if ((size_t)snprintf(g->path, sizeof g->path, "%s/%s", p->rom_dirs[d], de->d_name) >= sizeof g->path ||
+                (size_t)snprintf(g->file, sizeof g->file, "%s", de->d_name) >= sizeof g->file) {
+                lib->skipped_long_names++;
+                continue;
+            }
             if (pk_rom_identify_file(g->path, false, &g->rom) != 0 || !g->rom.entry) {
                 /* Pokémon-only launcher: unrecognised ROMs are not listed. */
                 lib->skipped_unrecognised++;

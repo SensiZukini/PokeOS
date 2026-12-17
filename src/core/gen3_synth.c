@@ -97,7 +97,7 @@ void gen3_synth_save(const gen3_synth_save_t *c, const uint8_t (*boxes)[GEN3_PK3
     for (int i = 0; i < n && i < GEN3_BOXES * GEN3_BOX_SLOTS; i++)
         if (occ[i]) memcpy(storage + 4 + i * GEN3_PK3_BOX_SIZE, boxes[i], GEN3_PK3_BOX_SIZE);
     for (int b = 0; b < GEN3_BOXES; b++) {
-        char name[10];
+        char name[16];
         snprintf(name, sizeof name, "BOX %d", b + 1);
         gen3_encode_text(name, storage + 0x8344 + b * 9, 9, false);
         storage[0x83C2 + b] = (uint8_t)(b % 16);
