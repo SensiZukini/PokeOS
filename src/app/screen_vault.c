@@ -50,15 +50,23 @@ void vault_dialog_result(app_t *a, int action, bool ok) {
     if (!ok) return;
     const lib_game_t *g = &a->lib->games[games[gsel]];
     const vault_entry_t *s = &snaps[slist.sel];
-    /* 1. snapshot must be a valid save for Gen III games */
-    if (g->rom.entry->generation == 3) {
-        uint8_t *buf; size_t len; char err[128];
-        gen3_save_t sv;
+    /* 1. snapshot must be a valid save for games PokéCore can parse */
+    bool g3 = g->rom.entry->generation == 3, g2 = g->rom.entry->generation == 2 && g->rom.entry->gen2_game != GEN2_GAME_UNKNOWN;
+    if (g3 || g2) {
+        uint8_t *buf; size_t len; char err[160];
         if (pk_read_file(s->path, &buf, &len, 1 << 20) != 0) { app_toast(a, "Backup unreadable; nothing changed.", true); return; }
-        int r = gen3_save_load(&sv, buf, len, g->rom.entry->gen3_game, err, sizeof err);
+        int r;
+        if (g3) {
+            gen3_save_t sv;
+            r = gen3_save_load(&sv, buf, len, g->rom.entry->gen3_game, err, sizeof err);
+            if (!r) gen3_save_free(&sv);
+        } else {
+            gen2_save_t *sv2 = malloc(sizeof *sv2);
+            r = sv2 ? gen2_save_load(sv2, buf, len, g->rom.entry->gen2_game, err, sizeof err) : -1;
+            free(sv2);
+        }
         free(buf);
         if (r) { app_toast(a, "Backup failed validation; nothing changed.", true); return; }
-        gen3_save_free(&sv);
     }
     /* 2. back up the current save, 3. replace it atomically and verify */
     char cur[600];

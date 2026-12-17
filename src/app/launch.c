@@ -5,6 +5,7 @@
 
 #include "app/app.h"
 #include "core/util.h"
+#include "data/gen2_data.h"
 #include "data/gen3_data.h"
 
 void launch_game(app_t *a, int idx) {
@@ -47,6 +48,29 @@ int app_load_gen3_save(app_t *a, const lib_game_t *g, gen3_save_t *sv, char *err
     int rc = gen3_save_load(sv, buf, len, g->rom.entry->gen3_game, err, errlen);
     free(buf);
     return rc;
+}
+
+bool game_has_gen2_saves(const lib_game_t *g) {
+    return g->rom.entry && g->rom.entry->generation == 2 && g->rom.entry->gen2_game != GEN2_GAME_UNKNOWN &&
+           g->save_path[0];
+}
+
+int app_load_gen2_save(app_t *a, const lib_game_t *g, gen2_save_t *sv, char *err, size_t errlen) {
+    (void)a;
+    memset(sv, 0, sizeof *sv);
+    if (!game_has_gen2_saves(g)) { snprintf(err, errlen, "No save file found for this game yet."); return -1; }
+    uint8_t *buf = NULL;
+    size_t len = 0;
+    if (pk_read_file(g->save_path, &buf, &len, 1 << 20) != 0) { snprintf(err, errlen, "Could not read the save file."); return -1; }
+    int rc = gen2_save_load(sv, buf, len, g->rom.entry->gen2_game, err, errlen);
+    free(buf);
+    return rc;
+}
+
+const char *ui_item_name(int gen, int item) {
+    if (item <= 0) return "None";
+    if (gen == 2) return item < 256 && gen2_item_name[item] ? gen2_item_name[item] : "?";
+    return item < GEN3_NUM_ITEMS && gen3_item_name[item] && gen3_item_name[item][0] ? gen3_item_name[item] : "?";
 }
 
 static const char *pick(const char *en, const char *ja, bool use_ja) {

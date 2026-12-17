@@ -13,7 +13,7 @@ preview window, Python 3 + Pillow (optional, screenshot recompression).
 ## Regenerating generated sources
     make data POKEEMERALD=<pret/pokeemerald> POKEAPI=<PokeAPI/pokeapi>
     apt-get download xfonts-shinonome && dpkg-deb -x xfonts-shinonome_*.deb shn
-    python3 tools/gen_font.py <fcambus/spleen> src/data/font_data.c shn/usr/share/fonts/X11/misc src/data/gen3_data.c
+    python3 tools/gen_font.py <fcambus/spleen> src/data/font_data.c shn/usr/share/fonts/X11/misc src/data/gen3_data.c src/core/rom.c src/data/gen2_data.c
 
 ## ARM cross-build with the FunKey SDK
 SDK: `https://github.com/FunKey-Project/FunKey-OS/releases/download/FunKey-OS-2.3.0/FunKey-sdk-2.3.0.tar.gz`

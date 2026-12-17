@@ -16,9 +16,120 @@ static void kv(app_t *a, int y, const char *k, const char *v) {
     font_draw_fit(a->ui.fb, &font_small, 86, y, FB_W - 100, v, a->ui.th->text);
 }
 
-static const char *safe(const char *const *tab, int n, int i) { return (i >= 0 && i < n && tab[i]) ? tab[i] : "?"; }
+
+static void draw_tabs(app_t *a, int ty) {
+    static const char *tabs[] = {"Info", "Stats", "Moves"};
+    int tw = (FB_W - 12) / 3;
+    for (int i = 0; i < 3; i++) {
+        bool f = i == a->summary_page;
+        fb_round(a->ui.fb, 6 + i * tw, ty, tw - 2, 16, 4, f ? a->ui.th->accent : a->ui.th->panel_alt);
+        font_draw_center(a->ui.fb, &font_small, 6 + i * tw, ty + 2, tw - 2, tabs[i], f ? a->ui.th->text_on_accent : a->ui.th->text_dim);
+    }
+}
+
+/* Gen II (Gold/Silver/Crystal) Pokémon: read-only view.  Gen II has no
+ * natures or abilities; it uses DVs (0-15) and Stat Exp instead of IVs/EVs. */
+static void summary_draw_gen2(app_t *a) {
+    ui_t *ui = &a->ui;
+    const theme_t *t = ui->th;
+    const gen2_pk2_t *p = &a->summary.pk2;
+    ui_background(ui);
+    ui_header(ui, "Summary");
+    int t1 = 0, t2 = 0;
+    const gen3_species_info_t *si = NULL;
+    if (p->species >= 1 && p->species <= GEN2_DEX_MAX) {
+        si = &gen3_species[gen3_national_to_internal[p->species]];
+        t1 = si->types[0];
+        t2 = si->types[1];
+    }
+    int y0 = CONTENT_Y + 4;
+    ui_panel(ui, 6, y0, FB_W - 12, 56);
+    ui_mon_token(ui, 12, y0 + 6, 44, p->species, t1, t2, p->shiny, p->is_egg, false);
+    char nick[32], l[128];
+    gen2_pk2_nickname(p, nick, sizeof nick);
+    font_draw_fit(ui->fb, &font_body, 62, y0 + 4, 120, p->is_egg ? "Egg" : nick, t->text);
+    if (!p->is_egg) {
+        snprintf(l, sizeof l, "Lv%d", p->level);
+        font_draw_right(ui->fb, &font_body, FB_W - 12, y0 + 4, l, t->text);
+        const char *g = p->gender == 0 ? "♂" : p->gender == 1 ? "♀" : "";
+        if (p->unown_letter) snprintf(l, sizeof l, "#%03d %s %c %s", p->species, ui_species_name(a, p->species), p->unown_letter, g);
+        else snprintf(l, sizeof l, "#%03d %s %s", p->species, ui_species_name(a, p->species), g);
+        font_draw_fit(ui->fb, &font_small, 62, y0 + 22, FB_W - 74, l, t->text_dim);
+        int bx = 62;
+        bx += ui_type_badge(ui, bx, y0 + 38, t1, true) + 4;
+        if (t2 != t1) ui_type_badge(ui, bx, y0 + 38, t2, true);
+    }
+    if (p->shiny) font_draw_right(ui->fb, &font_small, FB_W - 12, y0 + 40, "★ Shiny", rgb(230, 180, 30));
+    int ty = y0 + 60;
+    draw_tabs(a, ty);
+    int y = ty + 20;
+    ui_panel(ui, 6, y, FB_W - 12, FB_H - FOOTER_H - y - 4);
+    y += 5;
+    if (p->is_egg) {
+        ui_wrap(ui, &font_small, 14, y, FB_W - 28, 13, "Eggs keep their details hidden until they hatch in the game.", t->text_dim, 4);
+    } else if (a->summary_page == 0) {
+        char ot[32];
+        gen2_pk2_ot_name(p, ot, sizeof ot);
+        snprintf(l, sizeof l, "%s · ID %05u", ot, (unsigned)p->otid);
+        kv(a, y, "Trainer", l);
+        kv(a, y + 14, "Held item", ui_item_name(2, p->item));
+        if (a->summary.gen2_game != GEN2_GAME_C) snprintf(l, sizeof l, "Not recorded (G/S)");
+        else if (!p->caught_level) snprintf(l, sizeof l, "Not recorded");
+        else {
+            static const char *tod[] = {"", "morning", "day", "night"};
+            snprintf(l, sizeof l, "Lv%d%s%s", p->caught_level, p->caught_time ? " · " : "", tod[p->caught_time & 3]);
+        }
+        kv(a, y + 28, "Met", l);
+        snprintf(l, sizeof l, "%d", p->happiness);
+        kv(a, y + 42, "Friendship", l);
+        kv(a, y + 56, "Pokérus", p->pokerus ? ((p->pokerus & 15) ? "Infected" : "Cured") : "None");
+        kv(a, y + 70, "Stored in", a->summary.source_label);
+        kv(a, y + 84, "Access", "Read-only (Gen II)");
+    } else if (a->summary_page == 1) {
+        static const char *names[] = {"HP", "Attack", "Defense", "Speed", "Sp. Atk", "Sp. Def"};
+        static const int order[] = {0, 1, 2, 4, 5, 3};
+        static const int src_idx[] = {0, 1, 2, 3, 4, 4};   /* DV / Stat Exp index */
+        int v[6], vmax = 1;
+        for (int s = 0; s < 6; s++) {
+            if (p->in_party) v[s] = s == 0 ? p->max_hp : p->stats[s - 1];   /* stored: Atk Def Spe SpA SpD */
+            else v[s] = gen2_calc_stat(p, s);
+            if (v[s] > vmax) vmax = v[s];
+        }
+        font_draw(ui->fb, &font_small, 150, y, "DV", t->text_dim);
+        font_draw(ui->fb, &font_small, 176, y, "StatExp", t->text_dim);
+        for (int r = 0; r < 6; r++) {
+            int s = order[r], yy = y + 14 + r * 15;
+            font_draw(ui->fb, &font_small, 14, yy, names[s], t->text);
+            snprintf(l, sizeof l, "%d", v[s]);
+            font_draw_right(ui->fb, &font_small, 90, yy, l, t->text);
+            ui_stat_bar(ui, 94, yy + 3, 50, 6, v[s], vmax, type_color(t1));
+            int dv = p->dv[src_idx[s]];
+            snprintf(l, sizeof l, "%d", dv);
+            font_draw_right(ui->fb, &font_small, 166, yy, l, dv == 15 ? t->good : t->text);
+            snprintf(l, sizeof l, "%u", (unsigned)p->stat_exp[src_idx[s]]);
+            font_draw_right(ui->fb, &font_small, 220, yy, l, t->text);
+        }
+        uint8_t gr = si ? si->growth_rate : 0;
+        uint32_t next = p->level < 100 ? gen3_exp_for_level(gr, p->level + 1) : p->exp;
+        snprintf(l, sizeof l, "Next Lv: %u EXP", (unsigned)(next > p->exp ? next - p->exp : 0));
+        font_draw_fit(ui->fb, &font_small, 14, y, 128, l, t->text_dim);
+    } else {
+        for (int i = 0; i < 4; i++) {
+            int yy = y + i * 26;
+            int mv = p->moves[i];
+            if (!mv) { font_draw(ui->fb, &font_body, 18, yy + 4, "-", t->text_dim); continue; }
+            fb_round(ui->fb, 12, yy + 1, FB_W - 36, 23, 4, t->panel_alt);
+            font_draw_fit(ui->fb, &font_body, 18, yy + 4, 130, ui_move_name(a, mv), t->text);
+            snprintf(l, sizeof l, "PP %d%s", p->pp[i], p->pp_ups[i] ? "+" : "");
+            font_draw_right(ui->fb, &font_small, FB_W - 30, yy + 7, l, t->text_dim);
+        }
+    }
+    static const ui_hint_t h[] = {{BTN_L, "◀▶ Page"}, {BTN_B, "Back"}, {0, NULL}};
+    ui_footer(ui, h);
+}
 
 void summary_draw(app_t *a) {
+    if (a->summary.gen == 2) { summary_draw_gen2(a); return; }
     ui_t *ui = &a->ui;
     const theme_t *t = ui->th;
     const gen3_pk3_t *p = &a->summary.pk;
@@ -47,14 +158,8 @@ void summary_draw(app_t *a) {
     }
     if (p->shiny) font_draw_right(ui->fb, &font_small, FB_W - 12, y0 + 40, "★ Shiny", rgb(230, 180, 30));
 
-    /* tabs */
-    static const char *tabs[] = {"Info", "Stats", "Moves"};
-    int ty = y0 + 60, tw = (FB_W - 12) / 3;
-    for (int i = 0; i < 3; i++) {
-        bool f = i == a->summary_page;
-        fb_round(ui->fb, 6 + i * tw, ty, tw - 2, 16, 4, f ? t->accent : t->panel_alt);
-        font_draw_center(ui->fb, &font_small, 6 + i * tw, ty + 2, tw - 2, tabs[i], f ? t->text_on_accent : t->text_dim);
-    }
+    int ty = y0 + 60;
+    draw_tabs(a, ty);
     int y = ty + 20;
     ui_panel(ui, 6, y, FB_W - 12, FB_H - FOOTER_H - y - 4);
     y += 5;
@@ -74,7 +179,7 @@ void summary_draw(app_t *a) {
         kv(a, y + 14, "Nature", l);
         int ab = si ? si->abilities[p->ability_slot && si->abilities[1] ? 1 : 0] : 0;
         kv(a, y + 28, "Ability", ui_ability_name(a, ab));
-        kv(a, y + 42, "Held item", p->item ? safe(gen3_item_name, GEN3_NUM_ITEMS, p->item) : "None");
+        kv(a, y + 42, "Held item", ui_item_name(3, p->item));
         if (p->met_level) snprintf(l, sizeof l, "Lv%d · %s", p->met_level, origin_game_name(p->origin_game));
         else snprintf(l, sizeof l, "Hatched · %s", origin_game_name(p->origin_game));
         kv(a, y + 56, "Met", l);
@@ -109,8 +214,8 @@ void summary_draw(app_t *a) {
         }
         uint8_t gr = si ? si->growth_rate : 0;
         uint32_t next = p->level < 100 ? gen3_exp_for_level(gr, p->level + 1) : p->exp;
-        snprintf(l, sizeof l, "EXP %u · next level in %u", (unsigned)p->exp, (unsigned)(next > p->exp ? next - p->exp : 0));
-        font_draw_fit(ui->fb, &font_small, 14, y + 106, FB_W - 28, l, t->text_dim);
+        snprintf(l, sizeof l, "Next Lv: %u EXP", (unsigned)(next > p->exp ? next - p->exp : 0));
+        font_draw_fit(ui->fb, &font_small, 14, y, 128, l, t->text_dim);
     } else {
         for (int i = 0; i < 4; i++) {
             int yy = y + i * 26;

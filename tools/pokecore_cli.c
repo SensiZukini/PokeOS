@@ -3,7 +3,9 @@
  *
  *   pokecore-cli identify ROM
  *   pokecore-cli inspect SAVE [rs|e|frlg]
+ *   pokecore-cli inspect2 SAVE [gs|c]          (Gen II, read-only)
  *   pokecore-cli synth-save OUT [rs|e|frlg] [TRAINER]
+ *   pokecore-cli synth-save2 OUT [gs|c] [TRAINER]
  *   pokecore-cli home-list ROOT
  *   pokecore-cli deposit ROOT SAVE BOX SLOT [rs|e|frlg]
  *   pokecore-cli withdraw ROOT UUID SAVE BOX SLOT [rs|e|frlg]
@@ -15,6 +17,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/gen2.h"
+#include "core/gen2_synth.h"
 #include "core/gen3.h"
 #include "core/gen3_synth.h"
 #include "core/home.h"
@@ -22,6 +26,7 @@
 #include "core/rom.h"
 #include "core/util.h"
 #include "core/vault.h"
+#include "data/gen2_data.h"
 #include "data/gen3_data.h"
 
 static gen3_game_t parse_game(const char *s) {
@@ -79,7 +84,7 @@ static int cmd_inspect(const char *path, const char *g) {
     for (int i = 0; i < sv.party_count; i++) {
         gen3_pk3_t p;
         gen3_pk3_parse(sv.party[i], &p);
-        char w[16];
+        char w[32];
         snprintf(w, sizeof w, "party%d", i + 1);
         print_mon(w, &p);
     }
@@ -89,12 +94,86 @@ static int cmd_inspect(const char *path, const char *g) {
             if (gen3_pk3_is_empty(raw)) continue;
             gen3_pk3_t p;
             gen3_pk3_parse(raw, &p);
-            char w[16];
+            char w[32];
             snprintf(w, sizeof w, "box%02d/%02d", b + 1, s + 1);
             print_mon(w, &p);
         }
     gen3_save_free(&sv);
     return 0;
+}
+
+static gen2_game_t parse_game2(const char *s) {
+    if (!s) return GEN2_GAME_UNKNOWN;
+    if (!strcmp(s, "gs")) return GEN2_GAME_GS;
+    if (!strcmp(s, "c")) return GEN2_GAME_C;
+    return GEN2_GAME_UNKNOWN;
+}
+
+static void print_mon2(const char *where, const gen2_pk2_t *p) {
+    char nick[32], ot[32];
+    gen2_pk2_nickname(p, nick, sizeof nick);
+    gen2_pk2_ot_name(p, ot, sizeof ot);
+    printf("%s #%03u %-10s \"%s\" Lv%u DV=%u/%u/%u/%u/%u%s%s item=%s OT=%s/%05u\n", where, p->species,
+           p->species && p->species <= GEN2_DEX_MAX ? pk_species_name_en[p->species] : "?", nick, p->level,
+           p->dv[0], p->dv[1], p->dv[2], p->dv[3], p->dv[4], p->shiny ? " shiny" : "", p->is_egg ? " egg" : "",
+           p->item ? (gen2_item_name[p->item] ? gen2_item_name[p->item] : "?") : "-", ot, (unsigned)p->otid);
+}
+
+static int cmd_inspect2(const char *path, const char *g) {
+    uint8_t *buf;
+    size_t len;
+    char err[200];
+    if (pk_read_file(path, &buf, &len, 1 << 20) != 0) { fprintf(stderr, "cannot read %s\n", path); return 1; }
+    gen2_save_t *sv = malloc(sizeof *sv);
+    int r = sv ? gen2_save_load(sv, buf, len, parse_game2(g), err, sizeof err) : -1;
+    free(buf);
+    if (r) { fprintf(stderr, "save rejected: %s\n", sv ? err : "out of memory"); free(sv); return 1; }
+    char name[32];
+    gen2_trainer_name(sv, name, sizeof name);
+    printf("layout=%s copy=%s\n", gen2_game_name(sv->game), sv->used_backup ? "backup" : "main");
+    printf("trainer=%s tid=%05u play=%u:%02u:%02u money=%u badges=%02x/%02x dex_owned=%u dex_seen=%u current_box=%u\n",
+           name, sv->tid, sv->play_hours, sv->play_minutes, sv->play_seconds, sv->money, sv->johto_badges, sv->kanto_badges,
+           sv->dex_owned_count, sv->dex_seen_count, sv->cur_box + 1);
+    for (int i = 0; i < sv->party_count; i++) {
+        char w[32];
+        snprintf(w, sizeof w, "party%d", i + 1);
+        print_mon2(w, &sv->party[i]);
+    }
+    for (int b = 0; b < GEN2_BOXES; b++) {
+        if (!sv->boxes[b].valid) { printf("box%02d damaged (species list inconsistent)\n", b + 1); continue; }
+        for (int s = 0; s < sv->boxes[b].count; s++) {
+            char w[32];
+            snprintf(w, sizeof w, "box%02d/%02d", b + 1, s + 1);
+            print_mon2(w, &sv->boxes[b].mons[s]);
+        }
+    }
+    free(sv);
+    return 0;
+}
+
+static void synth2(const char *out, gen2_game_t g, const char *trainer, uint16_t tid) {
+    static gen2_synth_mon_t boxes[GEN2_BOXES * GEN2_BOX_SLOTS];
+    static bool occ[GEN2_BOXES * GEN2_BOX_SLOTS];
+    memset(occ, 0, sizeof occ);
+    const gen2_synth_mon_t party[] = {
+        {157, 36, 12, 9, 14, 11, NULL, 0x92, {53, 98, 129, 172}, false},   /* Typhlosion */
+        {181, 30, 10, 10, 10, 10, "SPARKLE", 0, {84, 86, 9, 178}, false},  /* shiny Ampharos */
+        {201, 18, 6, 2, 9, 13, NULL, 0, {237, 0, 0, 0}, false},            /* Unown */
+        {175, 5, 3, 3, 3, 3, NULL, 0, {0}, true},                          /* egg */
+    };
+    static const uint8_t pool[] = {152, 155, 158, 161, 163, 165, 167, 172, 179, 183, 187, 194, 198, 200, 215, 246};
+    int k = 0;
+    for (size_t i = 0; i < sizeof pool; i++) {
+        int b = (int)(i / 6), s = (int)(i % 6);
+        boxes[b * GEN2_BOX_SLOTS + s] = (gen2_synth_mon_t){pool[i], (uint8_t)(4 + i * 3), (uint8_t)(i % 16), (uint8_t)(15 - i % 16), 7, 8, NULL, 0, {33, 0, 0, 0}, false};
+        occ[b * GEN2_BOX_SLOTS + s] = true;
+        k++;
+    }
+    gen2_synth_save_t cfg = {g, trainer, tid, g == GEN2_GAME_C ? 1 : 0, 0, true, false};
+    static uint8_t img[GEN2_SAVE_SIZE];
+    gen2_synth_save(&cfg, party, (int)(sizeof party / sizeof party[0]), boxes, occ, img);
+    pk_write_file_atomic(out, img, sizeof img);
+    (void)k;
 }
 
 static void synth(const char *out, gen3_game_t g, const char *trainer, uint16_t tid, int variant) {
@@ -130,7 +209,7 @@ static int cmd_home_list(const char *root) {
             if (home_record_read(&h, h.boxes[b].slot[s], &r) != 0) { printf("box%03d/%02d %s UNREADABLE\n", b + 1, s + 1, h.boxes[b].slot[s]); continue; }
             gen3_pk3_t p;
             gen3_pk3_parse(r.payload, &p);
-            char w[64];
+            char w[160];
             snprintf(w, sizeof w, "box%03d/%02d %s from=%s", b + 1, s + 1, r.uuid, r.source_game);
             print_mon(w, &p);
         }
@@ -191,7 +270,7 @@ static void write_stub_gb(const char *path, const char *title, uint8_t cgb) {
 
 /* Demo environment for the host preview and screenshots. Every file is
  * synthetic: ROM "stubs" are 512-byte headers (not playable), saves are
- * generated by gen3_synth with OT "SYNTH". */
+ * generated by gen3_synth / gen2_synth with OT "SYNTH". */
 static int cmd_demo(const char *dir) {
     char p[700], gba[600], gbc[600], gb[600], home[600];
     snprintf(gba, sizeof gba, "%s/roms/Game Boy Advance", dir);
@@ -212,15 +291,19 @@ static int cmd_demo(const char *dir) {
     int made = 0;
     for (int i = 0; i < lib->count; i++) {
         const lib_game_t *g = &lib->games[i];
-        if (!g->rom.entry || g->rom.entry->generation != 3) continue;
+        if (!g->rom.entry || (g->rom.entry->generation != 3 && g->rom.entry->gen2_game == GEN2_GAME_UNKNOWN)) continue;
         char sp[700];
         library_save_path(&lp, g, ".sav", sp, sizeof sp);
         char d[700];
         snprintf(d, sizeof d, "%s", sp);
         char *slash = strrchr(d, '/');
         if (slash) { *slash = 0; pk_mkdirs(d); }
-        gen3_game_t gg = g->rom.entry->gen3_game;
-        synth(sp, gg, gg == GEN3_GAME_FRLG ? "RED" : gg == GEN3_GAME_E ? "MAY" : "BRENDAN", (uint16_t)(31000 + made * 1111), made);
+        if (g->rom.entry->generation == 2) {
+            synth2(sp, g->rom.entry->gen2_game, "KRIS", (uint16_t)(31000 + made * 1111));
+        } else {
+            gen3_game_t gg = g->rom.entry->gen3_game;
+            synth(sp, gg, gg == GEN3_GAME_FRLG ? "RED" : gg == GEN3_GAME_E ? "MAY" : "BRENDAN", (uint16_t)(31000 + made * 1111), made);
+        }
         printf("save %s\n", sp);
         made++;
     }
@@ -230,7 +313,7 @@ static int cmd_demo(const char *dir) {
 }
 
 static int usage(void) {
-    fprintf(stderr, "usage: pokecore-cli identify|inspect|synth-save|home-list|deposit|withdraw|recover|vault-list|demo ...\n");
+    fprintf(stderr, "usage: pokecore-cli identify|inspect|inspect2|synth-save|synth-save2|home-list|deposit|withdraw|recover|vault-list|demo ...\n");
     return 64;
 }
 
@@ -239,6 +322,12 @@ int main(int argc, char **argv) {
     const char *c = argv[1];
     if (!strcmp(c, "identify") && argc >= 3) return cmd_identify(argv[2]);
     if (!strcmp(c, "inspect") && argc >= 3) return cmd_inspect(argv[2], argc > 3 ? argv[3] : NULL);
+    if (!strcmp(c, "inspect2") && argc >= 3) return cmd_inspect2(argv[2], argc > 3 ? argv[3] : NULL);
+    if (!strcmp(c, "synth-save2") && argc >= 3) {
+        gen2_game_t g = parse_game2(argc > 3 ? argv[3] : "c");
+        synth2(argv[2], g ? g : GEN2_GAME_C, argc > 4 ? argv[4] : "SYNTH", 12345);
+        return 0;
+    }
     if (!strcmp(c, "synth-save") && argc >= 3) {
         gen3_game_t g = parse_game(argc > 3 ? argv[3] : "e");
         synth(argv[2], g ? g : GEN3_GAME_E, argc > 4 ? argv[4] : "SYNTH", 12345, 0);

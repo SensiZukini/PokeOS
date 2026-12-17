@@ -14,8 +14,11 @@
 /* Other languages: same structures per pret, but writes stay disabled until
  * verified on real saves of that language. */
 #define CAPS_G3_INTL {X, X, X, X, U, X}
-/* Gen I/II: launch only; adapters not implemented yet. */
+/* Gen I, Japanese Gen II: launch only; adapters not implemented. */
 #define CAPS_LAUNCH {X, U, U, U, U, U}
+/* International Gen II: read-only adapter (core/gen2.c), synthetic-fixture
+ * tested; no write path exists. */
+#define CAPS_G2_READ {X, X, X, X, U, X}
 
 #define G3C(code, title, lang, year, game, region, caps) \
     {"gba.pokemon." code, PK_PLAT_GBA, code, -1, title, region, lang, 3, year, game, "gpsp", caps}
@@ -73,9 +76,15 @@ static const pk_game_entry_t k_registry[] = {
     {"gb.pokemon.green", PK_PLAT_GB, "POKEMON GREEN", -1, "Pokémon Green", "Kanto", "ja", 1, 1996, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
     {"gb.pokemon.blue", PK_PLAT_GB, "POKEMON BLUE", -1, "Pokémon Blue", "Kanto", "intl", 1, 1998, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
     {"gb.pokemon.yellow", PK_PLAT_GBC, "POKEMON YELLOW", -1, "Pokémon Yellow", "Kanto", "intl", 1, 1999, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
-    {"gbc.pokemon.gold", PK_PLAT_GBC, "POKEMON_GLD", -1, "Pokémon Gold", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
-    {"gbc.pokemon.silver", PK_PLAT_GBC, "POKEMON_SLV", -1, "Pokémon Silver", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
-    {"gbc.pokemon.crystal", PK_PLAT_GBC, "PM_CRYSTAL", -1, "Pokémon Crystal", "Johto", "intl", 2, 2001, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
+    /* Gen II international (destination code != Japan). Gold/Silver share
+     * one save layout; Crystal has its own (core/gen2.h). */
+    {"gbc.pokemon.gold", PK_PLAT_GBC, "POKEMON_GLD", -1, "Pokémon Gold", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2_READ, GEN2_GAME_GS},
+    {"gbc.pokemon.silver", PK_PLAT_GBC, "POKEMON_SLV", -1, "Pokémon Silver", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2_READ, GEN2_GAME_GS},
+    {"gbc.pokemon.crystal", PK_PLAT_GBC, "PM_CRYSTAL", -1, "Pokémon Crystal", "Johto", "intl", 2, 2001, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2_READ, GEN2_GAME_C},
+    /* Japanese Gen II: different save layout, adapter not implemented. */
+    {"gbc.pokemon.gold.ja", PK_PLAT_GBC, "POKEMON_GLD", -1, "ポケットモンスター 金", "Johto", "ja", 2, 1999, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
+    {"gbc.pokemon.silver.ja", PK_PLAT_GBC, "POKEMON_SLV", -1, "ポケットモンスター 銀", "Johto", "ja", 2, 1999, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
+    {"gbc.pokemon.crystal.ja", PK_PLAT_GBC, "PM_CRYSTAL", -1, "ポケットモンスター クリスタル", "Johto", "ja", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
 };
 #undef X
 #undef U
@@ -130,19 +139,21 @@ static void identify_header(const uint8_t *rom, size_t len, pk_rom_info_t *o) {
         bool japan = rom[0x14A] == 0;
         int n;
         const pk_game_entry_t *r = pk_registry(&n);
+        const pk_game_entry_t *any = NULL;
         for (int i = 0; i < n; i++) {
             if (r[i].platform != PK_PLAT_GB && r[i].platform != PK_PLAT_GBC) continue;
             size_t cl = strlen(r[i].code);
-            if (strncmp(o->title, r[i].code, cl) == 0) {
-                /* Exact title match only; avoid "POKEMON RED" matching hacks
-                 * with longer titles. Gen II titles carry a manufacturer code. */
-                char next = o->title[cl];
-                if (next != 0 && r[i].generation == 1) continue;
-                o->entry = &r[i];
-                (void)japan;
-                break;
-            }
+            if (strncmp(o->title, r[i].code, cl) != 0) continue;
+            /* Exact title match only; avoid "POKEMON RED" matching hacks
+             * with longer titles. Gen II titles carry a manufacturer code. */
+            char next = o->title[cl];
+            if (next != 0 && r[i].generation == 1) continue;
+            /* Prefer the entry for the cartridge's destination (Japan vs
+             * elsewhere); fall back to any entry with this title. */
+            if ((strcmp(r[i].language, "ja") == 0) == japan) { o->entry = &r[i]; break; }
+            if (!any) any = &r[i];
         }
+        if (!o->entry) o->entry = any;
     }
 }
 

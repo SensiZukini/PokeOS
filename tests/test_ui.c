@@ -6,12 +6,15 @@
 
 #include "app/app.h"
 #include "app/platform.h"
+#include "core/gen2_synth.h"
 #include "core/gen3_synth.h"
 #include "core/library.h"
 #include "core/util.h"
 #include "testlib.h"
 #include "ui/font.h"
+#include "data/gen2_data.h"
 #include "data/gen3_data.h"
+#include "core/rom.h"
 
 static char dir[512], roms[3][600], home[600], data[600];
 
@@ -49,6 +52,36 @@ static void make_env(void) {
     gen3_synth_save_t cfg = {GEN3_GAME_E, "MAY", 12345, 54321, 10, true, 3};
     gen3_synth_save(&cfg, (const uint8_t(*)[GEN3_PK3_BOX_SIZE])boxes, occ, GEN3_BOXES * GEN3_BOX_SLOTS, img);
     pk_write_file_atomic(p, img, sizeof img);
+}
+
+/* Adds an international Crystal header stub and a synthetic Crystal save. */
+static void add_crystal(char *save_path, size_t n) {
+    uint8_t rom[0x200] = {0};
+    static const uint8_t logo[4] = {0xCE, 0xED, 0x66, 0x66};
+    memcpy(rom + 0x104, logo, 4);
+    memcpy(rom + 0x134, "PM_CRYSTAL", 10);
+    rom[0x143] = 0xC0;
+    rom[0x14A] = 1;
+    uint8_t x = 0;
+    for (int i = 0x134; i <= 0x14C; i++) x = (uint8_t)(x - rom[i] - 1);
+    rom[0x14D] = x;
+    char p[700];
+    snprintf(p, sizeof p, "%s/Crystal.gbc", roms[1]);
+    pk_write_file_atomic(p, rom, sizeof rom);
+    snprintf(p, sizeof p, "%s/.picoarch/data/gambatte", home);
+    pk_mkdirs(p);
+    snprintf(save_path, n, "%s/.picoarch/data/gambatte/Crystal.sav", home);
+    static gen2_synth_mon_t boxes[GEN2_BOXES * GEN2_BOX_SLOTS];
+    static bool occ[GEN2_BOXES * GEN2_BOX_SLOTS];
+    boxes[0] = (gen2_synth_mon_t){152, 7, 8, 8, 8, 8, NULL, 0x92, {33, 45, 0, 0}, false};
+    boxes[1] = (gen2_synth_mon_t){249, 45, 10, 10, 10, 10, "SILVER", 0, {16, 0, 0, 0}, false};
+    occ[0] = occ[1] = true;
+    const gen2_synth_mon_t party[] = {{155, 12, 15, 14, 13, 12, NULL, 0, {33, 43, 52, 0}, false},
+                                      {175, 5, 3, 3, 3, 3, NULL, 0, {0}, true}};
+    static uint8_t img[GEN2_SAVE_SIZE];
+    gen2_synth_save_t cfg = {GEN2_GAME_C, "KRIS", 2468, 1, 0, true, false};
+    gen2_synth_save(&cfg, party, 2, boxes, occ, img);
+    pk_write_file_atomic(save_path, img, sizeof img);
 }
 
 static app_t app;
@@ -97,6 +130,21 @@ static void t_fonts(void) {
         for (int k = 0; k < 25; k++) missing += !all_glyphs(fonts[fi], gen3_natures[k].name_ja);
         for (int c = 0; c < 256; c++) if (gen3_charmap_jp[c]) missing += !all_glyphs(fonts[fi], gen3_charmap_jp[c]);
         for (int c = 0; c < 256; c++) if (gen3_charmap_west[c]) missing += !all_glyphs(fonts[fi], gen3_charmap_west[c]);
+        for (int i = 1; i < GEN3_NUM_ITEMS; i++) if (gen3_item_name[i]) missing += !all_glyphs(fonts[fi], gen3_item_name[i]);
+        for (int i = 1; i < 256; i++) if (gen2_item_name[i]) missing += !all_glyphs(fonts[fi], gen2_item_name[i]);
+        for (int c = 0; c < 256; c++) {
+            uint8_t raw[2] = {(uint8_t)c, 0x50};
+            char s[16];
+            gen2_decode_text(raw, 2, s, sizeof s);
+            missing += !all_glyphs(fonts[fi], s);
+        }
+        int nreg;
+        const pk_game_entry_t *reg = pk_registry(&nreg);
+        for (int i = 0; i < nreg; i++) {
+            int m = !all_glyphs(fonts[fi], reg[i].title);
+            if (m) fprintf(stderr, "  missing glyph in title: %s\n", reg[i].title);
+            missing += m;
+        }
     }
     CHECK_EQ(missing, 0);
     CHECK_EQ(font_text_width(&font_small, "ヒトカゲ"), 4 * 12);
@@ -154,5 +202,35 @@ int main(void) {
     run("down down a down a b b right a b down a right right b b down a down down down a down down down down a a b b b b");
     CHECK(!app.dlg_open);
     app_shutdown(&app); plat_quit();
+
+    /* 8. Gen II (Crystal): browse the save read-only from PICO HOME.  The
+     * library sorts Gen II first, so Y selects the Crystal save first. */
+    char csav[700];
+    uint8_t cb[20], ca[20];
+    add_crystal(csav, sizeof csav);
+    pk_file_sha1(csav, cb);
+    run("down right a y a right right");
+    CHECK_EQ(app.summary.gen, 2);
+    CHECK_EQ(app.summary.pk2.species, 152);
+    CHECK_EQ(app.summary.pk2.item, 0x92);
+    CHECK_EQ(app.summary.gen2_game, GEN2_GAME_C);
+    CHECK(strstr(app.summary.source_label, "Crystal") != NULL);
+    app_shutdown(&app); plat_quit();
+
+    /* 9. X on a Gen II source never writes, even with writes enabled */
+    run("down right a y right x");
+    CHECK(app.cfg.experimental_writes);
+    CHECK(strstr(app.toast, "view-only") != NULL);
+    CHECK_EQ(home_count(&app.home), 0);
+    app_shutdown(&app); plat_quit();
+    pk_file_sha1(csav, ca);
+    CHECK(memcmp(cb, ca, 20) == 0);
+
+    /* 10. trainer cards, Pokédex and game info render with the Gen II save */
+    run("down down a right b b down down right a right left b down down down a a b b b");
+    CHECK(!app.dlg_open);
+    app_shutdown(&app); plat_quit();
+    pk_file_sha1(csav, ca);
+    CHECK(memcmp(cb, ca, 20) == 0);
     return t_report("test_ui");
 }

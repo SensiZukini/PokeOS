@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "core/gen2.h"
 #include "core/gen3.h"
 
 typedef enum { PK_PLAT_UNKNOWN = 0, PK_PLAT_GB, PK_PLAT_GBC, PK_PLAT_GBA } pk_platform_t;
@@ -37,6 +38,7 @@ typedef struct {
     gen3_game_t gen3_game;     /* Gen III save layout, if applicable */
     const char *core;          /* emulator core: gpsp / gambatte */
     pk_caps_t caps;
+    gen2_game_t gen2_game;     /* Gen II save layout, if applicable */
 } pk_game_entry_t;
 
 typedef struct {

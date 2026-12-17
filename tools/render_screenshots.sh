@@ -13,18 +13,19 @@ run() {
     POKEOS_FAKE_BATTERY=76 POKEOS_HIDE_CLOCK=1 POKEOS_SCRIPT="$1" "$ROOT/build/host/pokeos-headless"
 }
 run "shot:01-home down shot:02-home-focus a shot:03-adventures x shot:04-game-details"
-run "down right a shot:05-pico-home y shot:06-pico-emerald right a shot:07-summary-info right shot:08-summary-stats right shot:09-summary-moves"
+run "down right a shot:05-pico-home y shot:24-pico-crystal a shot:25-gen2-summary-info right shot:26-gen2-summary-stats right shot:27-gen2-summary-moves"
+run "down right a y y shot:06-pico-emerald right a shot:07-summary-info right shot:08-summary-stats right shot:09-summary-moves"
 run "down down a shot:10-pokedex down down down a shot:11-dex-entry"
-run "down down right a shot:12-trainer"
+run "down down right a shot:28-trainer-crystal right shot:12-trainer"
 run "down down down a shot:13-settings down shot:14-settings-writes a shot:15-enable-writes-dialog"
 # Japanese names (setting persists in config.ini between runs), then back off.
 run "down down down a down down a b"
-run "down right a y right a shot:19-summary-japanese"
+run "down right a y y right a shot:19-summary-japanese"
 run "down down a down down down shot:20-pokedex-japanese"
 run "down down down a down down a b"
 # Full deposit then withdraw on the synthetic saves (writes enabled first).
-run "down down down a down a a b up up right a y x shot:16-deposit-confirm a shot:17-deposit-done y y y shot:18-home-after-deposit"
-run "down down down a down down down down a shot:21-save-backups a shot:22-backup-list a shot:23-restore-confirm"
+run "down down down a down a a b up up right a y y x shot:16-deposit-confirm a shot:17-deposit-done y y y shot:18-home-after-deposit"
+run "down down down a down down down down a shot:21-save-backups down a shot:22-backup-list a shot:23-restore-confirm"
 # The firmware PNG writer stores uncompressed deflate blocks (no zlib on
 # device); recompress for the repository when Pillow is available.
 python3 -I -c 'import sys,glob

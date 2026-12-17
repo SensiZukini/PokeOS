@@ -1,5 +1,5 @@
 /* Pokédex: National #001-386 with progress merged from all readable
- * Gen III saves and PICO HOME. Data: tools/gen_gen3_data.py. */
+ * Gen II / Gen III saves and PICO HOME. Data: tools/gen_gen3_data.py. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,15 +27,29 @@ static void merge_save(const gen3_save_t *sv) {
     n_sources++;
 }
 
+static void merge_gen2(const gen2_save_t *sv) {
+    for (int n = 1; n <= GEN2_DEX_MAX; n++) {
+        if (gen2_dex_has(sv->dex_caught, n)) state[n] = 2;
+        else if (gen2_dex_has(sv->dex_seen, n) && state[n] < 1) state[n] = 1;
+    }
+    n_sources++;
+}
+
 void dex_enter(app_t *a) {
     memset(state, 0, sizeof state);
     n_sources = 0;
     for (int i = 0; a->lib && i < a->lib->count; i++) {
         const lib_game_t *g = &a->lib->games[i];
-        if (!game_has_gen3_saves(g) || g->rom.entry->caps.read_dex == CAP_UNSUPPORTED) continue;
-        gen3_save_t sv;
-        char err[128];
-        if (app_load_gen3_save(a, g, &sv, err, sizeof err) == 0) { merge_save(&sv); gen3_save_free(&sv); }
+        if (!g->rom.entry || g->rom.entry->caps.read_dex == CAP_UNSUPPORTED) continue;
+        char err[160];
+        if (game_has_gen3_saves(g)) {
+            gen3_save_t sv;
+            if (app_load_gen3_save(a, g, &sv, err, sizeof err) == 0) { merge_save(&sv); gen3_save_free(&sv); }
+        } else if (game_has_gen2_saves(g)) {
+            gen2_save_t *sv2 = malloc(sizeof *sv2);
+            if (sv2 && app_load_gen2_save(a, g, sv2, err, sizeof err) == 0) merge_gen2(sv2);
+            free(sv2);
+        }
     }
     if (app_ensure_home(a)) {
         for (int b = 0; b < a->home.nboxes; b++)

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Convert Spleen BDF fonts (BSD-2-Clause) into PokéOS C glyph tables.
 
-Usage: gen_font.py <spleen_dir> <out.c> [<shinonome_pcf_dir> <gen3_data.c>]
+Usage: gen_font.py <spleen_dir> <out.c> [<shinonome_pcf_dir> <text_source.c>...]
 
 With the optional Shinonome directory (public-domain Japanese bitmap font,
 Debian package xfonts-shinonome), wide 12x12 and 16x16 glyph tables are
-added containing kana plus every non-Latin character used in gen3_data.c.
+added containing kana plus every non-Latin character used in the given
+source files (gen3_data.c, rom.c registry titles, ...).
 Fonts: 6x12 (small), 8x16 (body), 12x24 (title).  Coverage: ASCII 0x20-0x7E
 and Latin-1 0xA0-0xFF where the source has them, plus a few original
 PokéOS glyphs (♂ ♀ ★ ▶ ◀ ▲ ▼ ●, and ‘ ’ “ ” … Œ œ at 6x12) drawn for this project for sizes that lack them.
@@ -89,9 +90,10 @@ def main():
     fonts = []
     wide = {}
     if len(sys.argv) > 4:
-        jdir, datac = Path(sys.argv[3]), Path(sys.argv[4])
+        jdir = Path(sys.argv[3])
         need = set(range(0x3041, 0x3097)) | set(range(0x30A1, 0x30FB)) | {0x30FC, 0x30FB, 0x3001, 0x3002, 0x300C, 0x300D, 0x3000}
-        need |= {ord(ch) for ch in datac.read_text(encoding="utf-8") if ord(ch) >= 0x2E80}
+        for datac in sys.argv[4:]:
+            need |= {ord(ch) for ch in Path(datac).read_text(encoding="utf-8") if ord(ch) >= 0x2E80}
         for name, fname, size in (("small_wide", "shnmk12.pcf.gz", 12), ("body_wide", "shnmk16.pcf.gz", 16)):
             src_glyphs = read_pcf(jdir / fname, size, size)
             sel = {}
