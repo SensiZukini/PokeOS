@@ -63,3 +63,13 @@ Atk, Def, Spe, SpA, SpD (BE16).
 Rules implemented in core/gen2.c (from pret): shiny = Def, Spe, Spc DV
 10 and Atk DV ∈ {2,3,6,7,10,11,14,15}; gender male iff ratio < (Atk DV<<4 |
 Spe DV); Unown letter = (middle two bits of Atk, Def, Spe, Spc DVs) / 10.
+
+## Writing (PICO HOME, `gen2_box_remove` / `gen2_box_append`)
+`TryLoadSaveFile` → `LoadBox` copies the current box from its bank slot into
+the active box area on every load, and saving copies it back (`SaveBox`), so
+the bank slot is authoritative. PokéOS edits the bank block (0x44E bytes,
+lists packed like Gen I) and, for the current box, copies the result into the
+active box area too. Neither area is covered by the game-data checksums
+(the active box lies after the checksummed block), and boxes have no
+checksums of their own, so no checksum changes. Writes are refused when the main copy
+is invalid (the game would load the backup instead).

@@ -125,14 +125,10 @@ void gen2_synth_save(const gen2_synth_save_t *cfg, const gen2_synth_mon_t *party
                 if (!boxes[k].egg) { dex_set(pd + DEX_CAUGHT, boxes[k].species); dex_set(pd + DEX_SEEN, boxes[k].species); }
             }
         }
-        if (b == cfg->cur_box) {
-            /* the live copy goes to the active box; the bank slot keeps a
-             * stale (empty) copy, as after a box switch in-game */
-            build_box(list, n, cfg->tid, out + L->active_box);
-            build_box(list, 0, cfg->tid, out + gen2_box_file_offset(b));
-        } else {
-            build_box(list, n, cfg->tid, out + gen2_box_file_offset(b));
-        }
+        /* Saving in-game copies the active box into its bank slot, so both
+         * copies of the current box are identical. */
+        build_box(list, n, cfg->tid, out + gen2_box_file_offset(b));
+        if (b == cfg->cur_box) build_box(list, n, cfg->tid, out + L->active_box);
     }
     dex_set(pd + DEX_SEEN, 16);  /* seen-only entry (Pidgey) */
 

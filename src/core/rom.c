@@ -18,8 +18,8 @@
 #define CAPS_LAUNCH {X, U, U, U, U, U}
 /* International Gen II: read-only adapter (core/gen2.c), synthetic-fixture
  * tested; no write path exists. */
-#define CAPS_G2_READ {X, X, X, X, U, X}
-#define CAPS_G1_READ {X, X, X, X, U, X}
+#define CAPS_G2 {X, X, X, X, X, X}
+#define CAPS_G1 {X, X, X, X, X, X}
 
 #define G3C(code, title, lang, year, game, region, caps) \
     {"gba.pokemon." code, PK_PLAT_GBA, code, -1, title, region, lang, 3, year, game, "gpsp", caps}
@@ -74,9 +74,9 @@ static const pk_game_entry_t k_registry[] = {
      * distinguish English/French/German/... international builds, so
      * language is "intl" unless the destination code is Japan.  Red, Blue
      * and Yellow share one save layout (core/gen1.h). */
-    {"gb.pokemon.red", PK_PLAT_GB, "POKEMON RED", -1, "Pokémon Red", "Kanto", "intl", 1, 1998, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G1_READ, GEN2_GAME_UNKNOWN, true},
-    {"gb.pokemon.blue", PK_PLAT_GB, "POKEMON BLUE", -1, "Pokémon Blue", "Kanto", "intl", 1, 1998, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G1_READ, GEN2_GAME_UNKNOWN, true},
-    {"gb.pokemon.yellow", PK_PLAT_GBC, "POKEMON YELLOW", -1, "Pokémon Yellow", "Kanto", "intl", 1, 1999, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G1_READ, GEN2_GAME_UNKNOWN, true},
+    {"gb.pokemon.red", PK_PLAT_GB, "POKEMON RED", -1, "Pokémon Red", "Kanto", "intl", 1, 1998, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G1, GEN2_GAME_UNKNOWN, true},
+    {"gb.pokemon.blue", PK_PLAT_GB, "POKEMON BLUE", -1, "Pokémon Blue", "Kanto", "intl", 1, 1998, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G1, GEN2_GAME_UNKNOWN, true},
+    {"gb.pokemon.yellow", PK_PLAT_GBC, "POKEMON YELLOW", -1, "Pokémon Yellow", "Kanto", "intl", 1, 1999, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G1, GEN2_GAME_UNKNOWN, true},
     /* Japanese releases use a different save layout: launch only. */
     {"gb.pokemon.red.ja", PK_PLAT_GB, "POKEMON RED", -1, "ポケットモンスター 赤", "Kanto", "ja", 1, 1996, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
     {"gb.pokemon.green", PK_PLAT_GB, "POKEMON GREEN", -1, "Pokémon Green", "Kanto", "ja", 1, 1996, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
@@ -84,9 +84,9 @@ static const pk_game_entry_t k_registry[] = {
     {"gb.pokemon.yellow.ja", PK_PLAT_GBC, "POKEMON YELLOW", -1, "ポケットモンスター ピカチュウ", "Kanto", "ja", 1, 1998, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
     /* Gen II international (destination code != Japan). Gold/Silver share
      * one save layout; Crystal has its own (core/gen2.h). */
-    {"gbc.pokemon.gold", PK_PLAT_GBC, "POKEMON_GLD", -1, "Pokémon Gold", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2_READ, GEN2_GAME_GS},
-    {"gbc.pokemon.silver", PK_PLAT_GBC, "POKEMON_SLV", -1, "Pokémon Silver", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2_READ, GEN2_GAME_GS},
-    {"gbc.pokemon.crystal", PK_PLAT_GBC, "PM_CRYSTAL", -1, "Pokémon Crystal", "Johto", "intl", 2, 2001, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2_READ, GEN2_GAME_C},
+    {"gbc.pokemon.gold", PK_PLAT_GBC, "POKEMON_GLD", -1, "Pokémon Gold", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2, GEN2_GAME_GS},
+    {"gbc.pokemon.silver", PK_PLAT_GBC, "POKEMON_SLV", -1, "Pokémon Silver", "Johto", "intl", 2, 2000, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2, GEN2_GAME_GS},
+    {"gbc.pokemon.crystal", PK_PLAT_GBC, "PM_CRYSTAL", -1, "Pokémon Crystal", "Johto", "intl", 2, 2001, GEN3_GAME_UNKNOWN, "gambatte", CAPS_G2, GEN2_GAME_C},
     /* Japanese Gen II: different save layout, adapter not implemented. */
     {"gbc.pokemon.gold.ja", PK_PLAT_GBC, "POKEMON_GLD", -1, "ポケットモンスター 金", "Johto", "ja", 2, 1999, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},
     {"gbc.pokemon.silver.ja", PK_PLAT_GBC, "POKEMON_SLV", -1, "ポケットモンスター 銀", "Johto", "ja", 2, 1999, GEN3_GAME_UNKNOWN, "gambatte", CAPS_LAUNCH},

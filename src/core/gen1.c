@@ -1,4 +1,4 @@
-/* PokéBridge Gen I adapter (read-only). See gen1.h for the layout source. */
+/* PokéBridge Gen I adapter. See gen1.h for the layout source. */
 #include "core/gen1.h"
 
 #include <stdio.h>
@@ -217,5 +217,102 @@ int gen1_save_load(gen1_save_t *sv, const uint8_t *buf, size_t len, char *err, s
         }
     }
     snprintf(sv->detail, sizeof sv->detail, "Red/Blue/Yellow layout");
+    return 0;
+}
+
+/* ---- box writes ---- */
+static bool name_ok(const uint8_t *n) {
+    for (int i = 0; i < GEN1_NAME_LEN; i++)
+        if (n[i] == 0x50) return i > 0;
+    return false;
+}
+
+bool gen1_payload_valid(const uint8_t p[GEN1_PAYLOAD_LEN]) {
+    return gen1_internal_to_dex(p[0]) != 0 && p[3] >= 1 && p[3] <= 100 && name_ok(p + 33) && name_ok(p + 44);
+}
+
+void gen1_payload_parse(const uint8_t p[GEN1_PAYLOAD_LEN], gen1_pk1_t *out) {
+    gen1_pk1_parse(p, false, p + 44, p + 33, out);
+}
+
+static uint8_t *box_block(uint8_t *img, const gen1_save_t *sv, int box) {
+    return box == sv->cur_box ? img + GEN1_OFF_CUR_BOX : img + gen1_box_file_offset(box);
+}
+
+int gen1_payload_get(const uint8_t *img, const gen1_save_t *sv, int box, int slot, uint8_t out[GEN1_PAYLOAD_LEN]) {
+    const uint8_t *b;
+    int mons, ots, nicks, size, count;
+    if (box == GEN1_PARTY_BOX) {
+        b = img + GEN1_OFF_PARTY; mons = PARTY_MONS; ots = PARTY_OTS; nicks = PARTY_NICKS; size = GEN1_MON_PARTY_SIZE;
+        count = sv->party_count;
+    } else {
+        if (box < 0 || box >= GEN1_BOXES || !sv->boxes[box].valid) return -1;
+        b = box_block((uint8_t *)img, sv, box); mons = BOX_MONS; ots = BOX_OTS; nicks = BOX_NICKS; size = GEN1_MON_BOX_SIZE;
+        count = sv->boxes[box].count;
+    }
+    if (slot < 0 || slot >= count) return -1;
+    memcpy(out, b + mons + slot * size, GEN1_MON_BOX_SIZE);   /* party struct starts with the box struct */
+    memcpy(out + 33, b + ots + slot * GEN1_NAME_LEN, GEN1_NAME_LEN);
+    memcpy(out + 44, b + nicks + slot * GEN1_NAME_LEN, GEN1_NAME_LEN);
+    return 0;
+}
+
+bool gen1_box_writable(const gen1_save_t *sv, int box, char *why, size_t n) {
+    if (box < 0 || box >= GEN1_BOXES) { snprintf(why, n, "Invalid box."); return false; }
+    if (!sv->boxes[box].valid) { snprintf(why, n, "This box's data is damaged; it is left untouched."); return false; }
+    if (box != sv->cur_box && !sv->boxes_initialized) {
+        snprintf(why, n, "Only the current box (BOX %d) can be used until you have changed boxes once in-game.",
+                 sv->cur_box + 1);
+        return false;
+    }
+    return true;
+}
+
+static void fix_sums(uint8_t *img, const gen1_save_t *sv, int box) {
+    if (box == sv->cur_box) {
+        img[GEN1_OFF_CHECKSUM] = gen1_checksum(img + GEN1_OFF_PLAYER_NAME, GEN1_OFF_CHECKSUM - GEN1_OFF_PLAYER_NAME);
+        return;
+    }
+    uint32_t bank = box < 6 ? 0x4000u : 0x6000u;
+    img[bank + GEN1_BANK_BOX_SUMS + (uint32_t)(box % 6)] = gen1_checksum(img + gen1_box_file_offset(box), GEN1_BOX_SIZE);
+    img[bank + GEN1_BANK_ALL_SUM] = gen1_checksum(img + bank, 6 * GEN1_BOX_SIZE);
+}
+
+int gen1_box_remove(uint8_t *img, size_t len, const gen1_save_t *sv, int box, int slot, char *err, size_t n) {
+    if (len < GEN1_SAVE_SIZE || !gen1_box_writable(sv, box, err, n)) { if (len < GEN1_SAVE_SIZE) snprintf(err, n, "Save too small."); return -1; }
+    uint8_t *b = box_block(img, sv, box);
+    int c = b[0];
+    if (c != sv->boxes[box].count || slot < 0 || slot >= c) { snprintf(err, n, "That slot is empty."); return -1; }
+    for (int i = slot; i < c - 1; i++) {
+        b[BOX_SPECIES + i] = b[BOX_SPECIES + i + 1];
+        memcpy(b + BOX_MONS + i * GEN1_MON_BOX_SIZE, b + BOX_MONS + (i + 1) * GEN1_MON_BOX_SIZE, GEN1_MON_BOX_SIZE);
+        memcpy(b + BOX_OTS + i * GEN1_NAME_LEN, b + BOX_OTS + (i + 1) * GEN1_NAME_LEN, GEN1_NAME_LEN);
+        memcpy(b + BOX_NICKS + i * GEN1_NAME_LEN, b + BOX_NICKS + (i + 1) * GEN1_NAME_LEN, GEN1_NAME_LEN);
+    }
+    b[BOX_SPECIES + c - 1] = 0xFF;
+    memset(b + BOX_MONS + (c - 1) * GEN1_MON_BOX_SIZE, 0, GEN1_MON_BOX_SIZE);
+    memset(b + BOX_OTS + (c - 1) * GEN1_NAME_LEN, 0, GEN1_NAME_LEN);
+    memset(b + BOX_NICKS + (c - 1) * GEN1_NAME_LEN, 0, GEN1_NAME_LEN);
+    b[0] = (uint8_t)(c - 1);
+    fix_sums(img, sv, box);
+    return 0;
+}
+
+int gen1_box_append(uint8_t *img, size_t len, const gen1_save_t *sv, int box, const uint8_t payload[GEN1_PAYLOAD_LEN],
+                    char *err, size_t n) {
+    if (len < GEN1_SAVE_SIZE) { snprintf(err, n, "Save too small."); return -1; }
+    if (!gen1_box_writable(sv, box, err, n)) return -1;
+    if (!gen1_payload_valid(payload)) { snprintf(err, n, "Pokémon data failed validation."); return -1; }
+    uint8_t *b = box_block(img, sv, box);
+    int c = b[0];
+    if (c != sv->boxes[box].count) { snprintf(err, n, "Box changed unexpectedly."); return -1; }
+    if (c >= GEN1_BOX_SLOTS) { snprintf(err, n, "That box is full."); return -1; }
+    b[BOX_SPECIES + c] = payload[0];
+    b[BOX_SPECIES + c + 1] = 0xFF;
+    memcpy(b + BOX_MONS + c * GEN1_MON_BOX_SIZE, payload, GEN1_MON_BOX_SIZE);
+    memcpy(b + BOX_OTS + c * GEN1_NAME_LEN, payload + 33, GEN1_NAME_LEN);
+    memcpy(b + BOX_NICKS + c * GEN1_NAME_LEN, payload + 44, GEN1_NAME_LEN);
+    b[0] = (uint8_t)(c + 1);
+    fix_sums(img, sv, box);
     return 0;
 }

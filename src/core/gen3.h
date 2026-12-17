@@ -17,6 +17,7 @@
 #include <stdint.h>
 
 #define GEN3_SAVE_SIZE       0x20000
+#define GEN3_RTC_FOOTER      16       /* optional emulator RTC footer */
 #define GEN3_SLOT_SIZE       0xE000
 #define GEN3_SECTOR_SIZE     0x1000
 #define GEN3_SECTOR_DATA     3968

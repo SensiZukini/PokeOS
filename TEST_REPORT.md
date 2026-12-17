@@ -2,35 +2,37 @@
 
 Date: 2026-12-17. All results below were produced in the cloud development
 container (x86-64 Ubuntu 24.04, GCC 13.3). **No test has run on a real
-RG Nano yet.** All save data is synthetic.
+RG Nano yet.** All automated tests use synthetic save data; owner-supplied
+real saves were checked by hand on the host (§6) and are never committed.
 
 ## 1. Host tests (`make test`, ASan + UBSan)
 | Suite | Checks | Result | Covers |
 |---|---|---|---|
 | test_util | 46 | pass | SharkPort (.sps) container parsing (synthetic), CRC32, SHA-1 vectors, atomic write, mkdirs, uuid, vault ordering within one second, retention, dedup, damaged-snapshot fallback, side-file restore |
-| test_gen2 | 2122 | pass | Gen II layout tables (backup pieces tile the game data exactly; known party offsets 0x288A/0x2865; box offsets), text codec, item table, stat formula (max Mewtwo 415/318), shiny/gender/Unown rules, Crystal caught data, GS + Crystal load from main and backup copy, active-box precedence, RTC-footer size, wrong-layout/blank/corrupt rejection, damaged box isolation, 400-iteration mutation fuzz |
+| test_gen2 | 2214 | pass | Gen II layout tables (backup pieces tile the game data exactly; known party offsets 0x288A/0x2865; box offsets), text codec, item table, stat formula (max Mewtwo 415/318), shiny/gender/Unown rules, Crystal caught data, GS + Crystal load from main and backup copy, bank copy of the current box takes precedence (as in the game) with a differing active copy flagged, RTC-footer size, wrong-layout/blank/corrupt rejection, damaged box isolation, 400-iteration mutation fuzz |
 | test_gen1 | 218 | pass | Gen I internal-index map (190 entries, each of #1–151 exactly once, round trip), Gen I base stats/types, box offsets and checksum placement, stat formula (max Mewtwo 415/318/358/406, Mew), party/box parsing, current-box precedence over its stale bank copy, uninitialised banks (empty boxes), stale per-box checksum still read (the game never checks it) and reported, box with an inconsistent species list isolated as damaged, main-checksum/party-inconsistency/blank/short rejection, 2000-iteration mutation fuzz |
 | test_gen3 | 864 | pass | data tables, EXP curves, PK3 decrypt/encrypt round-trip (48 PIDs/all substruct orders), shiny, tamper detection, stat formula, EN/JP text codec, E/FRLG/RS detection across 14 sector rotations, slot fallback on corruption, rejection of truncated/blank/both-corrupt saves, rebuild verification, mutation fuzzing |
-| test_home | 70 | pass | deposit/withdraw, preflight (empty, bad checksum, bad egg, duplicates), pre-existing identical copies can be deposited and returned while the save-state duplication trick stays refused, older records keep the strict duplicate rule, box rebuild from records, hint mismatch refusal |
+| test_legacy | 358 | pass | Gen I box remove/append (list shift, main + all-box + per-box checksums, current box vs bank, uninitialised banks refuse non-current boxes), Gen II box remove/append (bank + active copy, backup-loaded save refused), Time Capsule conversion both ways (item table incl. substitutions, Mail/egg/species/move refusals, Magnemite types), HOME deposit/withdraw Red ↔ Blue ↔ Gold ↔ Crystal, Gen III ↔ Gen I/II refused, duplicate guard, 11 power-loss points on Gen I deposit/withdraw |
+| test_home | 80 | pass | deposit/withdraw, preflight (empty, bad checksum, bad egg, duplicates), pre-existing identical copies can be deposited and returned while the save-state duplication trick stays refused, older records keep the strict duplicate rule, box rebuild from records, hint mismatch refusal, Gen III save with 16-byte RTC footer (131,088 B) loads, transfers and keeps the footer |
 | test_txn | 167 | pass | 26 injected power-loss points (each journal phase of deposit and withdraw, atomic-rename faults 1–6, torn save write); every scenario ends with exactly one copy of the Pokémon, no journal left, no needs_attention |
-| test_rom | 46 | pass | GBA/GB header identification, registry, capability flags, Japanese vs international R/B/Y and GSC by destination code, library scan, save resolution, ambiguity flag, over-long ROM file names skipped (never truncated) |
-| test_ui | 40 | pass | glyph coverage of every EN+JP species/move/ability/nature name, Gen II/III item names, both Gen III charmaps, the Gen II charmap and every registry title in all 3 font sizes; scripted UI: backup restore, writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders; Gen II: Crystal box browsed read-only in PICO HOME, summary data, X with writes enabled changes nothing (save SHA-1 unchanged, HOME empty); Gen I: Red box browsed read-only, summary data incl. stored Gen I types, X refused with writes enabled, trainer/dex/info screens render, save SHA-1 unchanged |
-| **Total** | **3573** | **pass** | |
+| test_rom | 47 | pass | GBA/GB header identification, registry, capability flags (intl Gen I/II transfers Experimental, Japanese ones unsupported), Japanese vs international R/B/Y and GSC by destination code, library scan, save resolution, ambiguity flag, over-long ROM file names skipped (never truncated) |
+| test_ui | 52 | pass | glyph coverage of every EN+JP species/move/ability/nature name, Gen II/III item names, both Gen III charmaps, the Gen II charmap and every registry title in all 3 font sizes; scripted UI: backup restore, writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders; Gen II: Crystal box browsed, summary data, deposit to HOME and back (save restored byte-for-byte), Emerald as destination refused; Gen I: Red box browsed, summary incl. stored Gen I types, Red → HOME → Crystal with Time Capsule conversion, Lugia → Red refused, trainer/dex/info screens render |
+| **Total** | **4046** | **pass** | |
 
 ## 2. ARM build
 `make arm` with FunKey SDK 2.3.0 (GCC 10.2, musl, armv7-a/neon-vfpv4/hard-float):
-`build/arm/pokeos` 198 KB stripped (text 193 KB, bss 238 KB),
-`build/arm/pokecore-cli` 112 KB. Exit status 0.
+`build/arm/pokeos` 206 KB stripped (text 202 KB, bss 234 KB),
+`build/arm/pokecore-cli` 126 KB. Exit status 0, no warnings.
 
 ## 3. ARM binaries under QEMU user mode (`make arm-test`, qemu-arm 8.2.2)
-test_util 46, test_gen3 864, test_gen2 2122, test_gen1 218, test_home 70,
-test_txn 167, test_rom 46 — all pass (3533 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
+test_util 46, test_gen3 864, test_gen2 2214, test_gen1 218, test_legacy 358,
+test_home 80, test_txn 167, test_rom 47 — all pass (3994 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
 store read back identically by the x86 build (format is endian-stable).
 `pokeos --version` runs under QEMU. The SDL UI itself was not run under QEMU
 (no display).
 
 ## 4. UI rendering
-33 screenshots (incl. 5 Gen II and 5 Gen I screens) rendered by the headless backend from the synthetic demo
+37 screenshots (incl. 5 Gen II and 9 Gen I/II screens, among them a Gen I → HOME → Crystal transfer) rendered by the headless backend from the synthetic demo
 (`tools/render_screenshots.sh`), reviewed visually for clipping/overlap;
 fixed: custom glyph bit alignment, settings help overflow, dialog height,
 grid status line contrast, summary "EXP" line hidden under the footer
@@ -111,6 +113,32 @@ English Pokémon Gold `.sav` (32 KiB + 48-byte RTC footer). Read-only checks
 
 Found: B-016 (Red: 11 PC boxes falsely marked "damaged" because their
 stored per-box checksums were stale) — fixed and covered by test_gen1.
+
+Third batch, 2026-12-17: English Blue, Yellow, Silver, Crystal, Ruby,
+Sapphire and LeafGreen `.sav` files (all distinct saves). All checks on
+copies; the originals were never modified. Write checks ran with the host
+`pokecore-cli` and the headless UI.
+
+| Save | Read | PC → HOME → PC round trip (every boxed Pokémon) |
+|---|---|---|
+| Red (batch 2) | party 6 + 184 boxed | 184 out, 184 back, box data byte-identical, main checksum valid |
+| Blue | party 6, 0 boxed | – (nothing boxed) |
+| Yellow | party 6, 0 boxed; PC banks never initialised (no box change in-game) | – |
+| Gold (batch 2) | party 6 + 274 boxed | 274 out, 274 back, identical |
+| Silver | party 6 + 3 boxed | 3 out, 3 back, identical |
+| Crystal | party 6, 0 boxed | – |
+| Ruby | 33, all checksums valid | 27 out, 27 back, identical |
+| Sapphire | 71, all checksums valid — after fixing B-017 (file has a 16-byte RTC footer) | 65 out, 65 back, identical; file size 131,088 kept |
+| LeafGreen | party 6, 0 boxed | – |
+
+Cross-game (copies): 20 Red Pokémon deposited; 10 each withdrawn into Blue,
+Yellow (current box), Gold, Silver and Crystal — species, nickname, level,
+DVs and OT ID preserved, held items per the Time Capsule table; Yellow
+non-current box refused as designed; Red → Ruby refused. 20 Gold Pokémon
+deposited, 18 withdrawn into Red, 2 refused (they know Gen II moves); Ruby →
+Gold refused. Every written save re-loaded and passed its checksums.
+Headless UI on copies: Red → HOME → Gold via the PICO HOME screens. Found:
+B-017, B-018, B-019 (fixed).
 
 ## 7. Real device
 Not performed. Required before any feature can be marked Verified.

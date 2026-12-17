@@ -69,9 +69,15 @@ void dex_enter(app_t *a) {
                 if (!a->home.boxes[b].slot[s][0]) continue;
                 home_record_t r;
                 if (home_record_read(&a->home, a->home.boxes[b].slot[s], &r) != 0) continue;
-                gen3_pk3_t p;
-                gen3_pk3_parse(r.payload, &p);
-                if (p.checksum_ok && !p.is_egg && p.national >= 1 && p.national <= PK_NATIONAL_MAX) state[p.national] = 2;
+                int sp = home_record_species(&r), gen = home_record_gen(&r);
+                bool ok = gen != 0, egg = gen == 2 && r.payload[54] == GEN2_SPECIES_EGG;
+                if (gen == 3) {
+                    gen3_pk3_t p;
+                    gen3_pk3_parse(r.payload, &p);
+                    ok = p.checksum_ok;
+                    egg = p.is_egg;
+                }
+                if (ok && !egg && sp >= 1 && sp <= PK_NATIONAL_MAX) state[sp] = 2;
             }
         n_sources++;
     }

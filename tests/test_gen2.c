@@ -191,10 +191,22 @@ static void t_load(void) {
     char err[160];
     for (int gi = 1; gi <= 2; gi++) {
         gen2_game_t g = (gen2_game_t)gi;
-        /* current box 0: box 0 contents must come from the active-box copy */
         make(g, 0, true, false, img);
         CHECK_EQ(gen2_save_load(sv, img, GEN2_SAVE_SIZE, GEN2_GAME_UNKNOWN, err, sizeof err), 0);
         check_loaded(sv, g, 0);
+        CHECK(!sv->active_box_differs);
+        /* The game loads the current box from its bank slot (pret
+         * TryLoadSaveFile -> LoadBox), so unsaved changes in the active copy
+         * are ignored. */
+        {
+            const gen2_layout_t *L = gen2_layout(g);
+            img[L->active_box] = 0;   /* active copy claims an empty box */
+            img[L->active_box + 1] = 0xFF;
+            CHECK_EQ(gen2_save_load(sv, img, GEN2_SAVE_SIZE, g, err, sizeof err), 0);
+            check_loaded(sv, g, 0);
+            CHECK(sv->active_box_differs);
+            make(g, 0, true, false, img);
+        }
         CHECK(!sv->used_backup);
         CHECK_EQ(gen2_save_load(sv, img, GEN2_SAVE_SIZE, g, err, sizeof err), 0);
         /* wrong hint: the other layout is not accepted */

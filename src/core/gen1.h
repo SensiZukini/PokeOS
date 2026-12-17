@@ -1,5 +1,6 @@
 /* PokéBridge Gen I adapter: Red / Blue / Yellow (international layout).
- * READ-ONLY. Nothing in this module writes a save.
+ * Reads saves; box writes (gen1_box_remove / gen1_box_append) edit an
+ * in-memory image only. Callers write it through core/home.c transactions.
  *
  * Layout (from symbol tables of pret/pokered 1982c0c7 (Red, Blue) and
  * pret/pokeyellow b452f2ab built locally with rgbds 1.0.4; the three games
@@ -120,5 +121,27 @@ void gen1_pk1_ot_name(const gen1_pk1_t *p, char *out, size_t outlen);
 bool gen1_dex_has(const uint8_t bits[19], int national);
 /* Gen I stat formula. stat: 0 HP 1 Atk 2 Def 3 Spe 4 Special. */
 int gen1_calc_stat(const gen1_pk1_t *p, int stat);
+
+/* ---- box writes --------------------------------------------------------
+ * Boxes are lists (no gaps).  The current box is the copy in bank 1 (main
+ * checksum); other boxes are their bank 2/3 copies (per-box and all-box
+ * checksums are rewritten like the game does).  Until the player first
+ * changes boxes the game wipes banks 2/3 on that first change, so only the
+ * current box is writable then.
+ * HOME payload: 33-byte box structure, OT name (11), nickname (11). */
+#define GEN1_PAYLOAD_LEN 55
+#define GEN1_PARTY_BOX   GEN1_BOXES   /* "box" index meaning the party */
+
+/* Payload of box/slot (or party slot with GEN1_PARTY_BOX). 0, or -1 if empty. */
+int gen1_payload_get(const uint8_t *img, const gen1_save_t *sv, int box, int slot,
+                     uint8_t out[GEN1_PAYLOAD_LEN]);
+void gen1_payload_parse(const uint8_t p[GEN1_PAYLOAD_LEN], gen1_pk1_t *out);
+/* Structural sanity of a payload (species, level, names terminated). */
+bool gen1_payload_valid(const uint8_t p[GEN1_PAYLOAD_LEN]);
+bool gen1_box_writable(const gen1_save_t *sv, int box, char *why, size_t n);
+/* Edit img (the bytes sv was loaded from).  0 on success. */
+int gen1_box_remove(uint8_t *img, size_t len, const gen1_save_t *sv, int box, int slot, char *err, size_t n);
+int gen1_box_append(uint8_t *img, size_t len, const gen1_save_t *sv, int box,
+                    const uint8_t payload[GEN1_PAYLOAD_LEN], char *err, size_t n);
 
 #endif

@@ -6,21 +6,52 @@ Source of truth: `src/core/rom.c` registry. Status meanings:
 **Not supported** = hidden/blocked in the UI.
 
 Nothing is *Verified* yet. Real-save evidence so far (host only, see
-TEST_REPORT §6): one English Emerald and one English FireRed save read
-completely and survived a full PC → HOME → PC round trip byte-identically;
-one English Red and one English Gold save read completely (read-only).
-Both stay Experimental until the written saves have been loaded by the real
-game on the device. "Play" means the stock FunKey-OS emulator is
+TEST_REPORT §6): eleven owner-supplied English saves — Red, Blue, Yellow,
+Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed, LeafGreen — all read
+completely; every boxed Pokémon in them (some had none) survived a PC → HOME → PC round trip byte-identically, and Gen I ↔ Gen II
+cross-game transfers between copies of them succeeded. Everything stays
+Experimental until written saves have been loaded by the real games on the
+device. "Play" means the stock FunKey-OS emulator is
 launched; it has not yet been exercised by PokéOS on a device.
 
 | Games (identified by header) | Core | Play | Trainer / party / boxes / dex (read) | PICO HOME transfers |
 |---|---|---|---|---|
 | Ruby, Sapphire, Emerald, FireRed, LeafGreen — English (USA/EUR codes `AXVE AXPE AXVP AXPP BPEE BPEP BPRE BPGE BPRP BPGP`) | gpSP | Experimental | Experimental | Experimental (requires Settings › Save writes) |
 | Same games — Japanese, German, French, Italian, Spanish | gpSP | Experimental | Experimental | Not supported |
-| Red, Blue, Yellow — international (cartridge destination code ≠ Japan) | Gambatte | Experimental | Experimental, **read-only** | Not supported (view only in PICO HOME) |
+| Red, Blue, Yellow — international (cartridge destination code ≠ Japan) | Gambatte | Experimental | Experimental | Experimental (requires Settings › Save writes) |
 | Red, Green, Blue, Yellow — Japanese (destination code Japan) | Gambatte | Experimental | Not supported | Not supported |
-| Gold, Silver, Crystal — international (cartridge destination code ≠ Japan) | Gambatte | Experimental | Experimental, **read-only** | Not supported (view only in PICO HOME) |
+| Gold, Silver, Crystal — international (cartridge destination code ≠ Japan) | Gambatte | Experimental | Experimental | Experimental (requires Settings › Save writes) |
 | Gold, Silver, Crystal — Japanese (destination code Japan) | Gambatte | Experimental | Not supported | Not supported |
+
+## Where a Pokémon can go
+
+| From ↓ / To → | Red / Blue / Yellow | Gold / Silver / Crystal | Ruby / Sapphire / Emerald / FireRed / LeafGreen |
+|---|---|---|---|
+| Red / Blue / Yellow | yes | yes (Time Capsule rules) | no |
+| Gold / Silver / Crystal | yes if it is one of the 151, knows only Gen I moves, is not an egg and holds no Mail (Time Capsule rules) | yes | no |
+| Ruby / Sapphire / Emerald / FireRed / LeafGreen | no | no | yes |
+
+Every transfer goes through PICO HOME (deposit, then withdraw to the
+destination chosen with START on that game's box). Gen III ↔ Gen I/II is not
+offered because the real games have no way to trade with each other.
+Conversion follows the in-game Time Capsule (pret/pokecrystal
+`engine/link/link.asm`): Gen I → II turns the catch-rate byte into a held item
+(with the game's substitutions), sets friendship to 70; Gen II → I stores the
+held item as the catch-rate byte, sets the Gen I types from the species and
+HP to full. Species, nickname, OT name/ID, level, EXP, DVs, Stat Exp, moves and
+PP are kept, so the Pokémon is the same one (same shininess/DVs).
+HOME keeps the original record; a converted copy is written only into the
+destination save.
+
+Gen I/II box rules: boxes are lists (a withdrawn Pokémon goes to the end of
+the box; "auto" picks the first box with room, starting with the current
+box). In Red/Blue/Yellow, a save that has never changed PC boxes in-game has
+uninitialised box banks: only the current box can be used until the player
+changes boxes once in the game. In Gold/Silver/Crystal, writes are refused
+when the main save copy is damaged and the game would load the backup.
+
+Gen III saves written by emulators with a 16-byte real-time-clock footer
+(131,088 bytes, e.g. mGBA) are accepted; the footer is kept unchanged.
 
 Gen II notes: the international layout was taken from pret/pokegold
 (Gold and Silver have byte-identical save layouts) and pret/pokecrystal
@@ -31,7 +62,8 @@ layout is confirmed by pret. A save is used only if its check values and
 checksum match (main copy, else the backup copy), so a different layout
 (Japanese, Korean, unknown hacks) is reported as "No valid save found"
 instead of being misread. Accented characters outside the English charmap
-show as "?". PokéOS has no Gen II write path at all.
+show as "?". The game loads the current box from its bank slot, so PokéOS
+treats the bank copy as authoritative and updates both copies when writing.
 
 Gen I notes: Red, Blue and Yellow share one layout (pret/pokered and
 pret/pokeyellow symbol tables — see docs/GEN1_SAVE_LAYOUT.md). There is a
@@ -41,8 +73,8 @@ list, entries); a box is shown as "damaged" only if that is inconsistent.
 Their per-box checksums are not checked by the game itself, so a stale one is
 only reported by `pokecore-cli inspect1`. Types shown for Gen I Pokémon are the Gen I
 types (e.g. Magnemite is pure Electric). European non-English releases are
-believed to share the layout but are unconfirmed. PokéOS has no Gen I write
-path at all.
+believed to share the layout but are unconfirmed. Writes keep the main
+checksum and the bank checksums (all-box and per-box) correct.
 
 Unrecognised ROMs and archives are ignored by the library. ROM hacks keep
 their base game header and are therefore treated as the base game for

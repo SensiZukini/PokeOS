@@ -26,6 +26,8 @@ run "down down a down down down shot:20-pokedex-japanese"
 run "down down down a down down a b"
 # Full deposit then withdraw on the synthetic saves (writes enabled first).
 run "down down down a down a a b up up right a y y y x shot:16-deposit-confirm a shot:17-deposit-done y y y shot:18-home-after-deposit"
+# Gen I -> HOME -> Gen II (Time Capsule conversion); START picks the destination.
+run "down right a y x shot:34-gen1-deposit-confirm a y start right shot:35-home-gen1-record x shot:36-withdraw-converted a shot:37-withdraw-converted-done"
 run "down down down a down down down down a shot:21-save-backups down down a shot:22-backup-list a shot:23-restore-confirm"
 # The firmware PNG writer stores uncompressed deflate blocks (no zlib on
 # device); recompress for the repository when Pillow is available.

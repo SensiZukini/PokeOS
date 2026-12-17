@@ -1,5 +1,6 @@
 /* PokéBridge Gen II adapter: Gold / Silver / Crystal (international layout).
- * READ-ONLY. Nothing in this module writes a save.
+ * Reads saves; box writes (gen2_box_remove / gen2_box_append) edit an
+ * in-memory image only. Callers write it through core/home.c transactions.
  *
  * Layout (from symbol tables of pret/pokegold 5141f8d2 and pret/pokecrystal
  * 96e5274b built locally with rgbds 1.0.4; see docs/GEN2_SAVE_LAYOUT.md):
@@ -86,6 +87,7 @@ typedef struct {
     uint32_t money;
     uint8_t johto_badges, kanto_badges;
     uint8_t cur_box;        /* 0-based */
+    bool active_box_differs;/* active-box copy != its bank slot (unsaved PC changes) */
     uint8_t box_names_raw[GEN2_BOXES][GEN2_BOX_NAME_LEN];
     uint8_t party_count;
     gen2_pk2_t party[GEN2_PARTY_SLOTS];
@@ -134,5 +136,27 @@ typedef struct {
 
 const gen2_layout_t *gen2_layout(gen2_game_t g);
 uint32_t gen2_box_file_offset(int box);   /* stored copy of box 0..13 */
+
+/* ---- box writes --------------------------------------------------------
+ * The game copies the current box from its bank 2/3 slot into the active
+ * box when loading and back when saving (pret engine/menus/save.asm
+ * TryLoadSaveFile / _SaveGameData), so the bank copy is authoritative; a
+ * write updates it and, for the current box, the active copy too.  Boxes
+ * have no checksums.  Saves that only loaded from the backup copy are not
+ * written (load and save in-game once first).
+ * HOME payload: 32-byte box structure, OT name (11), nickname (11), and the
+ * species-list byte (0xFD for an egg). */
+#define GEN2_PAYLOAD_LEN 55
+#define GEN2_PARTY_BOX   GEN2_BOXES
+#define GEN2_ITEM_IS_MAIL(i) ((i) == 0x9E || ((i) >= 0xB5 && (i) <= 0xBD))
+
+int gen2_payload_get(const uint8_t *img, const gen2_save_t *sv, int box, int slot,
+                     uint8_t out[GEN2_PAYLOAD_LEN]);
+void gen2_payload_parse(const uint8_t p[GEN2_PAYLOAD_LEN], gen2_game_t game, gen2_pk2_t *out);
+bool gen2_payload_valid(const uint8_t p[GEN2_PAYLOAD_LEN]);
+bool gen2_box_writable(const gen2_save_t *sv, int box, char *why, size_t n);
+int gen2_box_remove(uint8_t *img, size_t len, const gen2_save_t *sv, int box, int slot, char *err, size_t n);
+int gen2_box_append(uint8_t *img, size_t len, const gen2_save_t *sv, int box,
+                    const uint8_t payload[GEN2_PAYLOAD_LEN], char *err, size_t n);
 
 #endif

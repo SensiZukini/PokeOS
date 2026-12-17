@@ -11,15 +11,16 @@ there unless the owner asks.
 | Area | State | Evidence |
 |---|---|---|
 | PokéCore Gen III (read, all RSE/FRLG) | implemented, synthetic-tested | TEST_REPORT §1, §3 |
-| PokéCore Gen II (read-only, intl Gold/Silver/Crystal) | implemented, synthetic-tested; layout from pret symbol tables | test_gen2, docs/GEN2_SAVE_LAYOUT.md |
-| PokéCore Gen I (read-only, intl Red/Blue/Yellow) | implemented, synthetic-tested; layout from pret symbol tables | test_gen1, docs/GEN1_SAVE_LAYOUT.md |
-| PICO HOME transactions + recovery (Gen III) | implemented, 26 power-loss scenarios pass | test_txn |
-| PokéUI launcher (all screens, EN + JP names, backups/restore, Gen I/II read-only views) | implemented, host + headless tested | test_ui, docs/screenshots |
+| PokéCore Gen II (read + box writes, intl Gold/Silver/Crystal) | implemented; synthetic-tested + real-save round trips on host | test_gen2, test_legacy, docs/GEN2_SAVE_LAYOUT.md |
+| PokéCore Gen I (read + box writes, intl Red/Blue/Yellow) | implemented; synthetic-tested + real-save round trips on host | test_gen1, test_legacy, docs/GEN1_SAVE_LAYOUT.md |
+| Gen I ↔ Gen II conversion (Time Capsule rules) | implemented, tested | test_legacy, `src/core/convert.c` |
+| PICO HOME transactions + recovery (Gen I, II, III) | implemented; 26 Gen III + 11 Gen I power-loss scenarios pass | test_txn, test_legacy |
+| PokéUI launcher (all screens, EN + JP names, backups/restore, transfers for all three generations) | implemented, host + headless tested | test_ui, docs/screenshots |
 | ARM build (FunKey SDK) | builds; core tests pass under qemu-arm | `make arm`, `make arm-test` |
 | Upstream baseline image | **built** (451 MiB, sha256 in TEST_REPORT §5) | `make image` exit 0 |
 | PokéOS image | **built** with `firmware/build.sh pokeos` from commit 9d1888c (Gen I + II read-only, duplicate-guard fix, Gen I box-checksum fix); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
 | Real RG Nano | **never booted / never run** | – |
-| Real saves | host only: 1 English Emerald + 1 English FireRed save (owner-supplied, not in git) read fully and round-tripped through HOME byte-identically; 1 English Red + 1 English Gold save read fully (read-only; B-016 fixed); Ruby/Sapphire/LeafGreen, Yellow/Blue, Silver/Crystal and non-English not yet | TEST_REPORT §6 |
+| Real saves | host only, owner-supplied, not in git: English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed, LeafGreen all read; all boxed Pokémon round-tripped through HOME byte-identically; Red ↔ Gold/Silver/Crystal/Blue/Yellow cross transfers OK (B-016–B-019 fixed). Non-English not yet | TEST_REPORT §6 |
 
 ## Dev-container specifics (not in the repo)
 - Upstream tree: `/home/user/upstream/rgnano-os` (patched, built). Its
@@ -44,11 +45,13 @@ there unless the owner asks.
    themselves; never do it for them). Test plan: boot to PokéOS; every key;
    launch a GBA and a GB/GBC game and return; battery indicator; power-off
    from the launcher; power-off during a transfer → recovery on next open;
-   Gen I/II save browsing on real Red/Yellow and Crystal/Gold saves.
-2. More real saves from the owner (kept out of git): distinct Ruby, Sapphire
-   and LeafGreen saves (the ones supplied were copies of the Emerald and
-   FireRed saves), Gen I/II, non-English. Then load PokéOS-written saves in
-   the real games on the device; only then may capabilities become VERIFIED.
+   Gen I/II save browsing on real Red/Yellow and Crystal/Gold saves; then
+   load PokéOS-written saves (one transfer per generation pair) in the real
+   games — Red → Crystal, Gold → Red, Emerald → FireRed.
+2. Only after a written save has been loaded by the real game on the device
+   may a capability become VERIFIED (edit `src/core/rom.c`, test_rom,
+   GAME_COMPATIBILITY.md). Non-English saves still needed.
+   Delete any working copies of owner saves at the end of a session.
 3. Roadmap items (ROADMAP.md): fully Japanese UI chrome, LiveLink,
    PokéStudio.
 

@@ -45,6 +45,7 @@ static const gen2_layout_t k_c = {
 #define CHECK_VALUE_2 127
 #define MAIN_CHECK1 0x2008
 #define BOX_STRIDE 0x450
+#define GEN2_BOX_BYTES 0x44E   /* count..nicknames; the stride has 2 spare bytes */
 /* party block (relative to pokemon_data) */
 #define PARTY_SPECIES 0x001
 #define PARTY_MONS    0x008
@@ -310,12 +311,12 @@ static int try_layout(gen2_save_t *sv, const uint8_t *buf, const gen2_layout_t *
         sv->dex_owned_count += gen2_dex_has(sv->dex_caught, n);
         sv->dex_seen_count += gen2_dex_has(sv->dex_seen, n);
     }
-    /* The game saves the current box into the active-box copy; its slot in
-     * bank 2/3 holds the contents from when the box was last switched. */
-    for (int b = 0; b < GEN2_BOXES; b++) {
-        const uint8_t *src = b == sv->cur_box ? buf + L->active_box : buf + gen2_box_file_offset(b);
-        parse_box(src, L->game, &sv->boxes[b]);
-    }
+    /* The game loads the current box from its bank 2/3 slot into the active
+     * box (and saves it back there), so read every box from its bank slot.
+     * A different active copy means PC changes that were never saved. */
+    for (int b = 0; b < GEN2_BOXES; b++)
+        parse_box(buf + gen2_box_file_offset(b), L->game, &sv->boxes[b]);
+    sv->active_box_differs = memcmp(buf + L->active_box, buf + gen2_box_file_offset(sv->cur_box), GEN2_BOX_BYTES) != 0;
     snprintf(sv->detail, sizeof sv->detail, "%s layout, %s copy", gen2_game_name(L->game),
              backup ? "backup" : "main");
     return 0;
@@ -344,4 +345,99 @@ int gen2_save_load(gen2_save_t *sv, const uint8_t *buf, size_t len, gen2_game_t 
                  hint == GEN2_GAME_UNKNOWN ? "Gen II" : gen2_game_name(hint));
     memset(sv, 0, sizeof *sv);
     return -1;
+}
+
+/* ---- box writes ---- */
+static bool name_ok(const uint8_t *n) {
+    for (int i = 0; i < GEN2_NAME_LEN; i++)
+        if (n[i] == 0x50) return i > 0;
+    return false;
+}
+
+bool gen2_payload_valid(const uint8_t p[GEN2_PAYLOAD_LEN]) {
+    if (p[0] == 0 || p[0] > GEN2_DEX_MAX || p[31] < 1 || p[31] > 100) return false;
+    if (p[54] != GEN2_SPECIES_EGG && p[54] != p[0]) return false;
+    return name_ok(p + 32) && name_ok(p + 43);
+}
+
+void gen2_payload_parse(const uint8_t p[GEN2_PAYLOAD_LEN], gen2_game_t game, gen2_pk2_t *out) {
+    gen2_pk2_parse(p, false, p + 43, p + 32, game, out);
+    out->is_egg = p[54] == GEN2_SPECIES_EGG;
+}
+
+int gen2_payload_get(const uint8_t *img, const gen2_save_t *sv, int box, int slot, uint8_t out[GEN2_PAYLOAD_LEN]) {
+    if (box == GEN2_PARTY_BOX) {
+        /* Party lives in the (main or backup) game data: compare via the parsed copy. */
+        if (slot < 0 || slot >= sv->party_count) return -1;
+        const gen2_layout_t *L = gen2_layout(sv->game);
+        if (!L || sv->used_backup) return -1;
+        const uint8_t *pd = img + L->main_data + L->pokemon_data;
+        memcpy(out, pd + PARTY_MONS + slot * GEN2_MON_PARTY_SIZE, GEN2_MON_BOX_SIZE);
+        memcpy(out + 32, pd + PARTY_OTS + slot * GEN2_NAME_LEN, GEN2_NAME_LEN);
+        memcpy(out + 43, pd + PARTY_NICKS + slot * GEN2_NAME_LEN, GEN2_NAME_LEN);
+        out[54] = pd[PARTY_SPECIES + slot];
+        return 0;
+    }
+    if (box < 0 || box >= GEN2_BOXES || !sv->boxes[box].valid || slot < 0 || slot >= sv->boxes[box].count) return -1;
+    const uint8_t *b = img + gen2_box_file_offset(box);
+    memcpy(out, b + BOX_MONS + slot * GEN2_MON_BOX_SIZE, GEN2_MON_BOX_SIZE);
+    memcpy(out + 32, b + BOX_OTS + slot * GEN2_NAME_LEN, GEN2_NAME_LEN);
+    memcpy(out + 43, b + BOX_NICKS + slot * GEN2_NAME_LEN, GEN2_NAME_LEN);
+    out[54] = b[BOX_SPECIES + slot];
+    return 0;
+}
+
+bool gen2_box_writable(const gen2_save_t *sv, int box, char *why, size_t n) {
+    if (box < 0 || box >= GEN2_BOXES) { snprintf(why, n, "Invalid box."); return false; }
+    if (sv->used_backup) {
+        snprintf(why, n, "The main save copy is damaged (the backup was read). Load and save in-game once first.");
+        return false;
+    }
+    if (!sv->boxes[box].valid) { snprintf(why, n, "This box's data is damaged; it is left untouched."); return false; }
+    return true;
+}
+
+static void sync_active(uint8_t *img, const gen2_save_t *sv, int box) {
+    if (box == sv->cur_box)
+        memcpy(img + gen2_layout(sv->game)->active_box, img + gen2_box_file_offset(box), GEN2_BOX_BYTES);
+}
+
+int gen2_box_remove(uint8_t *img, size_t len, const gen2_save_t *sv, int box, int slot, char *err, size_t n) {
+    if (len < GEN2_SAVE_SIZE) { snprintf(err, n, "Save too small."); return -1; }
+    if (!gen2_box_writable(sv, box, err, n)) return -1;
+    uint8_t *b = img + gen2_box_file_offset(box);
+    int c = b[0];
+    if (c != sv->boxes[box].count || slot < 0 || slot >= c) { snprintf(err, n, "That slot is empty."); return -1; }
+    for (int i = slot; i < c - 1; i++) {
+        b[BOX_SPECIES + i] = b[BOX_SPECIES + i + 1];
+        memcpy(b + BOX_MONS + i * GEN2_MON_BOX_SIZE, b + BOX_MONS + (i + 1) * GEN2_MON_BOX_SIZE, GEN2_MON_BOX_SIZE);
+        memcpy(b + BOX_OTS + i * GEN2_NAME_LEN, b + BOX_OTS + (i + 1) * GEN2_NAME_LEN, GEN2_NAME_LEN);
+        memcpy(b + BOX_NICKS + i * GEN2_NAME_LEN, b + BOX_NICKS + (i + 1) * GEN2_NAME_LEN, GEN2_NAME_LEN);
+    }
+    b[BOX_SPECIES + c - 1] = 0xFF;
+    memset(b + BOX_MONS + (c - 1) * GEN2_MON_BOX_SIZE, 0, GEN2_MON_BOX_SIZE);
+    memset(b + BOX_OTS + (c - 1) * GEN2_NAME_LEN, 0, GEN2_NAME_LEN);
+    memset(b + BOX_NICKS + (c - 1) * GEN2_NAME_LEN, 0, GEN2_NAME_LEN);
+    b[0] = (uint8_t)(c - 1);
+    sync_active(img, sv, box);
+    return 0;
+}
+
+int gen2_box_append(uint8_t *img, size_t len, const gen2_save_t *sv, int box, const uint8_t payload[GEN2_PAYLOAD_LEN],
+                    char *err, size_t n) {
+    if (len < GEN2_SAVE_SIZE) { snprintf(err, n, "Save too small."); return -1; }
+    if (!gen2_box_writable(sv, box, err, n)) return -1;
+    if (!gen2_payload_valid(payload)) { snprintf(err, n, "Pokémon data failed validation."); return -1; }
+    uint8_t *b = img + gen2_box_file_offset(box);
+    int c = b[0];
+    if (c != sv->boxes[box].count) { snprintf(err, n, "Box changed unexpectedly."); return -1; }
+    if (c >= GEN2_BOX_SLOTS) { snprintf(err, n, "That box is full."); return -1; }
+    b[BOX_SPECIES + c] = payload[54];
+    b[BOX_SPECIES + c + 1] = 0xFF;
+    memcpy(b + BOX_MONS + c * GEN2_MON_BOX_SIZE, payload, GEN2_MON_BOX_SIZE);
+    memcpy(b + BOX_OTS + c * GEN2_NAME_LEN, payload + 32, GEN2_NAME_LEN);
+    memcpy(b + BOX_NICKS + c * GEN2_NAME_LEN, payload + 43, GEN2_NAME_LEN);
+    b[0] = (uint8_t)(c + 1);
+    sync_active(img, sv, box);
+    return 0;
 }

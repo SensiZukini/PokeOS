@@ -268,6 +268,37 @@ static void synth(const char *out, gen3_game_t g, const char *trainer, uint16_t 
     if (pk_write_file_atomic(out, img, sizeof img) != 0) fprintf(stderr, "cannot write %s\n", out);
 }
 
+/* Save kind from an optional game argument, else detected from the file:
+ * "rby"/"1" Gen I, "gs"/"c" Gen II, "rs"/"e"/"frlg" Gen III. */
+static home_kind_t parse_kind(const char *g, const char *path) {
+    home_kind_t k = {0, GEN3_GAME_UNKNOWN, GEN2_GAME_UNKNOWN};
+    if (g && (!strcmp(g, "rby") || !strcmp(g, "1"))) { k.gen = 1; return k; }
+    if (g && (parse_game2(g) || !strcmp(g, "2"))) { k.gen = 2; k.g2 = parse_game2(g); return k; }
+    if (g && parse_game(g)) { k.gen = 3; k.g3 = parse_game(g); return k; }
+    uint8_t *buf; size_t len;
+    if (pk_read_file(path, &buf, &len, 1u << 20) != 0) return k;
+    char err[200];
+    if (len >= GEN3_SAVE_SIZE) k.gen = 3;
+    else {
+        gen2_save_t *s2 = malloc(sizeof *s2);
+        gen1_save_t *s1 = malloc(sizeof *s1);
+        if (s2 && gen2_save_load(s2, buf, len, GEN2_GAME_UNKNOWN, err, sizeof err) == 0) k.gen = 2;
+        else if (s1 && gen1_save_load(s1, buf, len, err, sizeof err) == 0) k.gen = 1;
+        free(s1); free(s2);
+    }
+    free(buf);
+    return k;
+}
+
+static void print_record(const char *where, const home_record_t *r) {
+    switch (home_record_gen(r)) {
+    case 3: { gen3_pk3_t p; gen3_pk3_parse(r->payload, &p); print_mon(where, &p); break; }
+    case 2: { gen2_pk2_t p; gen2_payload_parse(r->payload, home_record_gen2_game(r), &p); print_mon2(where, &p); break; }
+    case 1: { gen1_pk1_t p; gen1_payload_parse(r->payload, &p); print_mon1(where, &p); break; }
+    default: printf("%s unknown record format %u\n", where, r->format);
+    }
+}
+
 static int cmd_home_list(const char *root) {
     home_t h;
     if (home_open(&h, root) != 0) { fprintf(stderr, "home: %s\n", h.last_error); return 1; }
@@ -277,35 +308,39 @@ static int cmd_home_list(const char *root) {
             if (!h.boxes[b].slot[s][0]) continue;
             home_record_t r;
             if (home_record_read(&h, h.boxes[b].slot[s], &r) != 0) { printf("box%03d/%02d %s UNREADABLE\n", b + 1, s + 1, h.boxes[b].slot[s]); continue; }
-            gen3_pk3_t p;
-            gen3_pk3_parse(r.payload, &p);
             char w[160];
-            snprintf(w, sizeof w, "box%03d/%02d %s from=%s", b + 1, s + 1, r.uuid, r.source_game);
-            print_mon(w, &p);
+            snprintf(w, sizeof w, "box%03d/%02d %s gen=%d from=%s", b + 1, s + 1, r.uuid, home_record_gen(&r), r.source_game);
+            print_record(w, &r);
         }
     home_close(&h);
     return 0;
 }
 
+/* deposit ROOT SAVE BOX SLOT [game] */
 static int cmd_deposit(int argc, char **argv) {
     home_t h;
+    home_kind_t k = parse_kind(argc > 6 ? argv[6] : NULL, argv[3]);
+    if (!k.gen) { fprintf(stderr, "deposit failed: save not recognised\n"); return 1; }
     if (home_open(&h, argv[2]) != 0) { fprintf(stderr, "home: %s\n", h.last_error); return 1; }
     int hb, hs;
     char uuid[HOME_UUID_LEN + 1];
     int rc = 1;
     if (home_find_free(&h, &hb, &hs) == 0 &&
-        home_deposit_gen3(&h, argv[3], parse_game(argc > 6 ? argv[6] : NULL), NULL, atoi(argv[4]) - 1, atoi(argv[5]) - 1, hb, hs, uuid) == 0) {
-        printf("deposited uuid=%s home_box=%d slot=%d\n", uuid, hb + 1, hs + 1);
+        home_deposit(&h, argv[3], k, NULL, atoi(argv[4]) - 1, atoi(argv[5]) - 1, hb, hs, uuid) == 0) {
+        printf("deposited uuid=%s gen=%d home_box=%d slot=%d\n", uuid, k.gen, hb + 1, hs + 1);
         rc = 0;
     } else fprintf(stderr, "deposit failed: %s\n", h.last_error);
     home_close(&h);
     return rc;
 }
 
+/* withdraw ROOT UUID SAVE BOX SLOT [game]; BOX 0 = first box with room. */
 static int cmd_withdraw(int argc, char **argv) {
     home_t h;
+    home_kind_t k = parse_kind(argc > 7 ? argv[7] : NULL, argv[4]);
+    if (!k.gen) { fprintf(stderr, "withdraw failed: save not recognised\n"); return 1; }
     if (home_open(&h, argv[2]) != 0) { fprintf(stderr, "home: %s\n", h.last_error); return 1; }
-    int rc = home_withdraw_gen3(&h, argv[3], argv[4], parse_game(argc > 7 ? argv[7] : NULL), atoi(argv[5]) - 1, atoi(argv[6]) - 1);
+    int rc = home_withdraw(&h, argv[3], argv[4], k, atoi(argv[5]) - 1, atoi(argv[6]) - 1);
     if (rc) fprintf(stderr, "withdraw failed: %s\n", h.last_error);
     else printf("withdrawn %s\n", argv[3]);
     home_close(&h);

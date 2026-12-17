@@ -13,6 +13,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "core/gen1.h"
+#include "core/gen2.h"
 #include "core/gen3.h"
 
 #define HOME_BOX_SLOTS 30
@@ -20,7 +22,9 @@
 #define HOME_UUID_LEN 32
 
 enum { REC_COMMITTED = 0, REC_PENDING_DEPOSIT = 1, REC_PENDING_WITHDRAW = 2, REC_WITHDRAWN = 3 };
-enum { REC_FMT_PK3 = 1 };
+/* Payload formats: PK3 = 80-byte Gen III box structure; PK1 / PK2 = Gen I /
+ * Gen II box structure + OT name + nickname (gen1.h / gen2.h *_PAYLOAD_LEN). */
+enum { REC_FMT_PK3 = 1, REC_FMT_PK1 = 2, REC_FMT_PK2 = 3 };
 enum { PROV_GAME_SAVE = 1, PROV_IMPORTED_FILE = 2, PROV_SYNTHETIC = 3 };
 enum { RECF_PROTECTED = 1, RECF_EDITED = 2, RECF_CONVERTED = 4 };
 
@@ -67,6 +71,38 @@ int home_record_write(const home_t *h, const home_record_t *r);   /* atomic */
 /* Finds the first free slot (adds a box when all are full). */
 int home_find_free(home_t *h, int *box, int *slot);
 
+typedef struct {
+    bool ok;
+    bool converted;          /* withdraw: Gen I <-> Gen II conversion applies */
+    char reason[160];
+} home_preflight_t;
+
+/* Which save layout a game save uses. */
+typedef struct {
+    int gen;                 /* 1, 2 or 3 */
+    gen3_game_t g3;          /* hint for gen 3 */
+    gen2_game_t g2;          /* hint for gen 2 */
+} home_kind_t;
+
+/* Deposit / withdraw for any generation.  Gen I/II boxes are lists: a
+ * withdrawal appends to the box (slot is ignored); box < 0 picks the first
+ * box with room, starting at the save's current box.  Cross-generation
+ * withdrawals convert Gen I <-> Gen II (core/convert.h); Gen III records
+ * only go to Gen III saves and Gen I/II records never do. */
+int home_deposit(home_t *h, const char *save_path, home_kind_t k, const char *source_id, int box, int slot,
+                 int home_box, int home_slot, char out_uuid[HOME_UUID_LEN + 1]);
+int home_withdraw(home_t *h, const char *uuid, const char *save_path, home_kind_t k, int box, int slot);
+/* Same checks without changing anything (for the UI).  check_withdraw
+ * reports the destination it would use in *box / *slot. */
+void home_check_deposit(home_t *h, const char *save_path, home_kind_t k, int box, int slot, home_preflight_t *pf);
+void home_check_withdraw(home_t *h, const char *uuid, const char *save_path, home_kind_t k, int *box, int *slot,
+                         home_preflight_t *pf);
+
+/* Record helpers (any format). */
+int home_record_species(const home_record_t *r);          /* national dex, 0 if unknown */
+gen2_game_t home_record_gen2_game(const home_record_t *r);  /* layout a PK2 came from */
+int home_record_gen(const home_record_t *r);               /* 1, 2, 3 or 0 */
+
 /* Deposit a boxed Pokémon from a Gen III save into HOME (move semantics).
  * game_hint and source_id describe the save; out_uuid receives the new id. */
 int home_deposit_gen3(home_t *h, const char *save_path, gen3_game_t game_hint, const char *source_id,
@@ -79,16 +115,13 @@ int home_move(home_t *h, int from_box, int from_slot, int to_box, int to_slot);
 /* Runs journal recovery (also called by home_open). */
 int home_recover(home_t *h);
 
-/* Pre-flight check used by the UI before offering a transfer. */
-typedef struct {
-    bool ok;
-    char reason[160];
-} home_preflight_t;
+/* Gen III pre-flight checks on an already-loaded save. */
 void home_preflight_deposit(const gen3_save_t *sv, int box, int slot, home_preflight_t *pf);
 /* home_identical: committed HOME records with the same payload, r included
  * (home_count_identical). */
 void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int box, int slot, int home_identical,
                              home_preflight_t *pf);
 int home_count_identical(const home_t *h, const uint8_t payload[GEN3_PK3_BOX_SIZE]);
+int home_count_identical_fmt(const home_t *h, int format, const uint8_t *payload, uint16_t len);
 
 #endif

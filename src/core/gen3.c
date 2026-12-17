@@ -276,8 +276,10 @@ static void inspect_slot(const uint8_t *slot, gen3_slot_info_t *si) {
 
 int gen3_save_load(gen3_save_t *sv, const uint8_t *buf, size_t len, gen3_game_t hint, char *err, size_t errlen) {
     memset(sv, 0, sizeof *sv);
-    if (len != GEN3_SAVE_SIZE) {
-        snprintf(err, errlen, "unexpected Gen III save size %zu (expected 131072)", len);
+    /* 128 KiB flash; emulators such as mGBA append a 16-byte real-time-clock
+     * footer for Ruby/Sapphire/Emerald.  The footer is kept unchanged. */
+    if (len != GEN3_SAVE_SIZE && len != GEN3_SAVE_SIZE + GEN3_RTC_FOOTER) {
+        snprintf(err, errlen, "unexpected Gen III save size %zu (expected 131072 or 131088)", len);
         return -1;
     }
     sv->data = malloc(len);

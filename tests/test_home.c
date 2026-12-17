@@ -210,8 +210,41 @@ static void t_existing_clones(void) {
     home_close(&h);
 }
 
+/* mGBA appends a 16-byte RTC footer to Ruby/Sapphire/Emerald saves; it must
+ * survive a transfer unchanged. */
+static void t_rtc_footer(void) {
+    const char *root = t_tmpdir("home-rtc");
+    char save[600];
+    snprintf(save, sizeof save, "%s/sapphire.sav", root);
+    fx_write_save(save, GEN3_GAME_RS, 5);
+    uint8_t *b; size_t n;
+    CHECK_EQ(pk_read_file(save, &b, &n, 1 << 20), 0);
+    uint8_t *big = malloc(n + GEN3_RTC_FOOTER);
+    memcpy(big, b, n);
+    for (int i = 0; i < GEN3_RTC_FOOTER; i++) big[n + i] = (uint8_t)(0xA0 + i);
+    CHECK_EQ(pk_write_file_atomic(save, big, n + GEN3_RTC_FOOTER), 0);
+    free(b);
+    home_t h;
+    CHECK_EQ(home_open(&h, root), 0);
+    char uuid[33];
+    CHECK_EQ(home_deposit_gen3(&h, save, GEN3_GAME_UNKNOWN, NULL, 0, 1, -1, -1, uuid), 0);
+    CHECK_EQ(home_withdraw_gen3(&h, uuid, save, GEN3_GAME_UNKNOWN, 2, 3), 0);
+    CHECK_EQ(pk_read_file(save, &b, &n, 1 << 20), 0);
+    CHECK_EQ(n, GEN3_SAVE_SIZE + GEN3_RTC_FOOTER);
+    CHECK(memcmp(b + GEN3_SAVE_SIZE, big + GEN3_SAVE_SIZE, GEN3_RTC_FOOTER) == 0);
+    gen3_save_t sv;
+    char err[200];
+    CHECK_EQ(gen3_save_load(&sv, b, n, GEN3_GAME_UNKNOWN, err, sizeof err), 0);
+    gen3_save_free(&sv);
+    CHECK_EQ(gen3_save_load(&sv, b, n - 1, GEN3_GAME_UNKNOWN, err, sizeof err), -1);   /* other sizes still rejected */
+    free(b);
+    free(big);
+    home_close(&h);
+}
+
 int main(void) {
     RUN(t_deposit_withdraw);
+    RUN(t_rtc_footer);
     RUN(t_existing_clones);
     RUN(t_refusals);
     RUN(t_boxes_corruption);

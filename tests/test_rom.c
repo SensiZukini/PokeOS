@@ -61,13 +61,14 @@ static void t_identify(void) {
     CHECK(ri.header_ok);
     CHECK_EQ(ri.entry->gen2_game, GEN2_GAME_C);
     CHECK_EQ(ri.entry->caps.read_boxes, CAP_EXPERIMENTAL);
-    CHECK_EQ(ri.entry->caps.write_boxes, CAP_UNSUPPORTED);
+    CHECK_EQ(ri.entry->caps.write_boxes, CAP_EXPERIMENTAL);
     make_gb(rom, "PM_CRYSTAL", 0xC0, 0);          /* Japanese cartridge */
     pk_rom_identify(rom, sizeof rom, false, &ri);
     CHECK(ri.entry && ri.entry->generation == 2);
     CHECK_STR(ri.entry->language, "ja");
     CHECK_EQ(ri.entry->gen2_game, GEN2_GAME_UNKNOWN);
     CHECK_EQ(ri.entry->caps.read_boxes, CAP_UNSUPPORTED);
+    CHECK_EQ(ri.entry->caps.write_boxes, CAP_UNSUPPORTED);
     make_gb(rom, "POKEMON_SLVAAXE", 0x80, 1);
     pk_rom_identify(rom, sizeof rom, false, &ri);
     CHECK(ri.entry && ri.entry->gen2_game == GEN2_GAME_GS);
@@ -83,7 +84,7 @@ static void t_identify(void) {
     CHECK(ri.entry && ri.entry->generation == 1);
     CHECK(ri.entry->gen1_save);
     CHECK_EQ(ri.entry->caps.read_boxes, CAP_EXPERIMENTAL);
-    CHECK_EQ(ri.entry->caps.write_boxes, CAP_UNSUPPORTED);
+    CHECK_EQ(ri.entry->caps.write_boxes, CAP_EXPERIMENTAL);
     make_gb(rom, "POKEMON YELLOW", 0x80, 1);
     pk_rom_identify(rom, sizeof rom, false, &ri);
     CHECK(ri.entry && ri.entry->gen1_save);

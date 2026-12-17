@@ -12,6 +12,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "core/convert.h"
 #include "core/txn.h"
 #include "core/util.h"
 #include "core/vault.h"
@@ -293,18 +294,44 @@ void home_close(home_t *h) {
     h->nboxes = 0;
 }
 
+int home_record_gen(const home_record_t *r) {
+    switch (r->format) {
+    case REC_FMT_PK3: return r->payload_len == GEN3_PK3_BOX_SIZE ? 3 : 0;
+    case REC_FMT_PK1: return r->payload_len == GEN1_PAYLOAD_LEN ? 1 : 0;
+    case REC_FMT_PK2: return r->payload_len == GEN2_PAYLOAD_LEN ? 2 : 0;
+    default: return 0;
+    }
+}
+
+gen2_game_t home_record_gen2_game(const home_record_t *r) {
+    char low[48];
+    size_t i = 0;
+    for (; i < sizeof low - 1 && r->source_game[i]; i++)
+        low[i] = (char)(r->source_game[i] >= 'A' && r->source_game[i] <= 'Z' ? r->source_game[i] + 32 : r->source_game[i]);
+    low[i] = 0;
+    return strstr(low, "crystal") ? GEN2_GAME_C : GEN2_GAME_GS;
+}
+
+int home_record_species(const home_record_t *r) {
+    switch (home_record_gen(r)) {
+    case 3: { gen3_pk3_t p; gen3_pk3_parse(r->payload, &p); return p.national; }
+    case 2: return r->payload[0] <= GEN2_DEX_MAX ? r->payload[0] : 0;
+    case 1: return gen1_internal_to_dex(r->payload[0]);
+    default: return 0;
+    }
+}
+
 static void history_log(home_t *h, const char *op, const char *uuid, const home_record_t *r, const char *save, int box, int slot) {
     char p[700];
     path_of(h, p, sizeof p, "home/history.log", NULL);
     FILE *f = fopen(p, "a");
     if (!f) return;
-    gen3_pk3_t pk;
-    gen3_pk3_parse(r->payload, &pk);
     time_t t = time(NULL);
     struct tm tm;
     gmtime_r(&t, &tm);
-    fprintf(f, "%04d-%02d-%02dT%02d:%02d:%02dZ %s %s species=%u save=%s box=%d slot=%d\n", tm.tm_year + 1900,
-            tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, op, uuid, pk.national, save, box + 1, slot + 1);
+    fprintf(f, "%04d-%02d-%02dT%02d:%02d:%02dZ %s %s gen=%d species=%d save=%s box=%d slot=%d\n", tm.tm_year + 1900,
+            tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, op, uuid, home_record_gen(r),
+            home_record_species(r), save, box + 1, slot + 1);
     fflush(f);
     fsync(fileno(f));
     fclose(f);
@@ -336,17 +363,21 @@ static int count_in_save(const gen3_save_t *sv, const uint8_t *payload, int *fir
     return n;
 }
 
-int home_count_identical(const home_t *h, const uint8_t payload[GEN3_PK3_BOX_SIZE]) {
+int home_count_identical_fmt(const home_t *h, int format, const uint8_t *payload, uint16_t len) {
     int n = 0;
     for (int b = 0; b < h->nboxes; b++)
         for (int s = 0; s < HOME_BOX_SLOTS; s++) {
             if (!h->boxes[b].slot[s][0]) continue;
             home_record_t r;
-            if (home_record_read(h, h->boxes[b].slot[s], &r) == 0 && r.payload_len == GEN3_PK3_BOX_SIZE &&
-                memcmp(r.payload, payload, GEN3_PK3_BOX_SIZE) == 0)
+            if (home_record_read(h, h->boxes[b].slot[s], &r) == 0 && r.format == format && r.payload_len == len &&
+                memcmp(r.payload, payload, len) == 0)
                 n++;
         }
     return n;
+}
+
+int home_count_identical(const home_t *h, const uint8_t payload[GEN3_PK3_BOX_SIZE]) {
+    return home_count_identical_fmt(h, REC_FMT_PK3, payload, GEN3_PK3_BOX_SIZE);
 }
 
 /* Duplication guard.  A save may already hold identical copies of a
@@ -356,11 +387,18 @@ int home_count_identical(const home_t *h, const uint8_t payload[GEN3_PK3_BOX_SIZ
  * after an older save state that still contains the deposited Pokémon was
  * loaded.  Records without that count (older versions) keep the strict rule:
  * no identical copy may be in the destination save. */
+static bool dup_refused(const home_record_t *r, int in_save, int home_identical) {
+    if (in_save <= 0) return false;
+    if (home_identical < 1) home_identical = 1;
+    return r->copies_at_deposit == 0 || in_save + home_identical > r->copies_at_deposit;
+}
+
 void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int box, int slot, int home_identical,
                              home_preflight_t *pf) {
     memset(pf, 0, sizeof *pf);
     if (r->format != REC_FMT_PK3 || r->payload_len != GEN3_PK3_BOX_SIZE) {
-        snprintf(pf->reason, sizeof pf->reason, "Record format is not compatible with Gen III."); return;
+        snprintf(pf->reason, sizeof pf->reason, "Gen I and Gen II Pokémon cannot go into Gen III games "
+                 "(those games have no way to trade with each other)."); return;
     }
     if (r->state != REC_COMMITTED) { snprintf(pf->reason, sizeof pf->reason, "Record is mid-transaction."); return; }
     if (sv->game == GEN3_GAME_UNKNOWN) { snprintf(pf->reason, sizeof pf->reason, "Destination save layout not identified."); return; }
@@ -371,31 +409,284 @@ void home_preflight_withdraw(const home_record_t *r, const gen3_save_t *sv, int 
     if (!p.checksum_ok || !p.national) { snprintf(pf->reason, sizeof pf->reason, "Stored Pokémon data failed validation."); return; }
     int first_box;
     int in_save = count_in_save(sv, r->payload, &first_box);
-    if (in_save > 0) {
-        if (home_identical < 1) home_identical = 1;
-        if (r->copies_at_deposit == 0 || in_save + home_identical > r->copies_at_deposit) {
-            if (first_box == GEN3_BOXES)
-                snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save's party. Refusing to duplicate.");
-            else
-                snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save (box %d). Refusing to duplicate.", first_box + 1);
-            return;
-        }
+    if (dup_refused(r, in_save, home_identical)) {
+        if (first_box == GEN3_BOXES)
+            snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save's party. Refusing to duplicate.");
+        else
+            snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save (box %d). Refusing to duplicate.", first_box + 1);
+        return;
     }
     pf->ok = true;
 }
 
-/* ---- transactions ---- */
-static int load_save(home_t *h, const char *path, gen3_game_t hint, gen3_save_t *sv, uint8_t pre_sha[20]) {
-    uint8_t *buf; size_t len;
-    if (pk_read_file(path, &buf, &len, 1u << 20) != 0) { seterr(h, "cannot read save %s", path); return -1; }
-    char err[200];
-    int r = gen3_save_load(sv, buf, len, hint, err, sizeof err);
-    if (r == 0 && pre_sha) pk_sha1(buf, len, pre_sha);
-    free(buf);
-    if (r != 0) seterr(h, "save rejected: %s", err);
-    return r;
+/* ---- loading any save generation ---- */
+typedef struct {
+    int gen;
+    uint8_t *buf;
+    size_t len;
+    uint8_t sha[20];
+    gen3_save_t s3;
+    gen2_save_t *s2;
+    gen1_save_t *s1;
+} loaded_t;
+
+static void free_any(loaded_t *L) {
+    if (L->gen == 3 && L->s3.data) gen3_save_free(&L->s3);
+    free(L->s2);
+    free(L->s1);
+    free(L->buf);
+    memset(L, 0, sizeof *L);
 }
 
+static int parse_any(home_kind_t k, const uint8_t *buf, size_t len, loaded_t *L, char *err, size_t n) {
+    L->gen = k.gen;
+    if (k.gen == 3) return gen3_save_load(&L->s3, buf, len, k.g3, err, n);
+    if (k.gen == 2) {
+        if (!L->s2 && !(L->s2 = calloc(1, sizeof *L->s2))) { snprintf(err, n, "out of memory"); return -1; }
+        return gen2_save_load(L->s2, buf, len, k.g2, err, n);
+    }
+    if (k.gen == 1) {
+        if (!L->s1 && !(L->s1 = calloc(1, sizeof *L->s1))) { snprintf(err, n, "out of memory"); return -1; }
+        return gen1_save_load(L->s1, buf, len, err, n);
+    }
+    snprintf(err, n, "unknown save generation");
+    return -1;
+}
+
+static int load_any(home_t *h, const char *path, home_kind_t k, loaded_t *L, char *err, size_t n) {
+    memset(L, 0, sizeof *L);
+    if (pk_read_file(path, &L->buf, &L->len, 1u << 20) != 0) { snprintf(err, n, "Cannot read save %s", path); return -1; }
+    pk_sha1(L->buf, L->len, L->sha);
+    char e[200];
+    if (parse_any(k, L->buf, L->len, L, e, sizeof e) != 0) {
+        snprintf(err, n, "Save rejected: %s", e);
+        free_any(L);
+        return -1;
+    }
+    (void)h;
+    return 0;
+}
+
+static int payload_len_of(int gen) { return gen == 3 ? GEN3_PK3_BOX_SIZE : gen == 2 ? GEN2_PAYLOAD_LEN : GEN1_PAYLOAD_LEN; }
+static int format_of(int gen) { return gen == 3 ? REC_FMT_PK3 : gen == 2 ? REC_FMT_PK2 : REC_FMT_PK1; }
+static int nboxes_of(int gen) { return gen == 3 ? GEN3_BOXES : gen == 2 ? GEN2_BOXES : GEN1_BOXES; }
+
+/* Gen I/II: payload at box/slot (party = nboxes).  0 or -1. */
+static int legacy_get(const loaded_t *L, int box, int slot, uint8_t *out) {
+    if (L->gen == 1) return gen1_payload_get(L->buf, L->s1, box, slot, out);
+    return gen2_payload_get(L->buf, L->s2, box, slot, out);
+}
+static int legacy_count(const loaded_t *L, int box) {
+    if (L->gen == 1) return box == GEN1_PARTY_BOX ? L->s1->party_count : L->s1->boxes[box].valid ? L->s1->boxes[box].count : 0;
+    return box == GEN2_PARTY_BOX ? L->s2->party_count : L->s2->boxes[box].valid ? L->s2->boxes[box].count : 0;
+}
+
+/* Identical copies of payload (in this save's own format) anywhere in the save. */
+static int count_copies(const loaded_t *L, const uint8_t *payload, int *first_box) {
+    if (L->gen == 3) return count_in_save(&L->s3, payload, first_box);
+    int n = 0, plen = payload_len_of(L->gen);
+    *first_box = -1;
+    for (int b = 0; b <= nboxes_of(L->gen); b++)
+        for (int s = 0; s < legacy_count(L, b); s++) {
+            uint8_t q[GEN1_PAYLOAD_LEN > GEN2_PAYLOAD_LEN ? GEN1_PAYLOAD_LEN : GEN2_PAYLOAD_LEN];
+            if (legacy_get(L, b, s, q) == 0 && memcmp(q, payload, (size_t)plen) == 0) {
+                if (*first_box < 0) *first_box = b;
+                n++;
+            }
+        }
+    return n;
+}
+
+static bool legacy_writable(const loaded_t *L, int box, char *why, size_t n) {
+    return L->gen == 1 ? gen1_box_writable(L->s1, box, why, n) : gen2_box_writable(L->s2, box, why, n);
+}
+
+/* After an edit: every box and the party must be unchanged except the one
+ * removal (rm_box/rm_slot) or one append (add_box with add_payload). */
+static bool legacy_verify(const loaded_t *old, const loaded_t *neu, int rm_box, int rm_slot, int add_box,
+                          const uint8_t *add_payload) {
+    int plen = payload_len_of(old->gen);
+    for (int b = 0; b <= nboxes_of(old->gen); b++) {
+        int oc = legacy_count(old, b), nc = legacy_count(neu, b);
+        int want = oc - (b == rm_box) + (b == add_box);
+        if (nc != want) return false;
+        for (int s = 0, o = 0; s < nc; s++, o++) {
+            uint8_t x[64], y[64];
+            if (b == rm_box && o == rm_slot) o++;
+            if (legacy_get(neu, b, s, y) != 0) return false;
+            if (b == add_box && s == nc - 1) { if (memcmp(y, add_payload, (size_t)plen) != 0) return false; continue; }
+            if (legacy_get(old, b, o, x) != 0 || memcmp(x, y, (size_t)plen) != 0) return false;
+        }
+    }
+    return true;
+}
+
+/* Builds the post-deposit image.  Fills r (payload, format, copies). */
+static int stage_deposit(home_t *h, loaded_t *L, home_kind_t k, int box, int slot, home_record_t *r, uint8_t **img,
+                         size_t *len, home_preflight_t *pf) {
+    memset(pf, 0, sizeof *pf);
+    *img = NULL;
+    int fb;
+    if (k.gen == 3) {
+        home_preflight_deposit(&L->s3, box, slot, pf);
+        if (!pf->ok) return -1;
+        memcpy(r->payload, gen3_box_raw(&L->s3, box, slot), GEN3_PK3_BOX_SIZE);
+        r->payload_len = GEN3_PK3_BOX_SIZE;
+        r->format = REC_FMT_PK3;
+    } else {
+        char why[160];
+        if (!legacy_writable(L, box, why, sizeof why)) { snprintf(pf->reason, sizeof pf->reason, "%s", why); return -1; }
+        if (legacy_get(L, box, slot, r->payload) != 0) { snprintf(pf->reason, sizeof pf->reason, "That slot is empty."); return -1; }
+        r->payload_len = (uint16_t)payload_len_of(k.gen);
+        r->format = (uint8_t)format_of(k.gen);
+        bool ok = k.gen == 1 ? gen1_payload_valid(r->payload) : gen2_payload_valid(r->payload);
+        if (!ok) { snprintf(pf->reason, sizeof pf->reason, "Pokémon data failed validation; refusing to move it."); return -1; }
+        /* A boxed Pokémon may hold a Mail item (no letter text is stored for
+         * boxes); it moves between Gen II games unchanged.  Sending it to a
+         * Gen I game is refused by the conversion, as by the Time Capsule. */
+    }
+    int total = count_copies(L, r->payload, &fb) + home_count_identical_fmt(h, r->format, r->payload, r->payload_len);
+    r->copies_at_deposit = (uint8_t)(total > 255 ? 255 : total);
+
+    char err[200];
+    if (k.gen == 3) {
+        gen3_box_set(&L->s3, box, slot, NULL);
+        if (gen3_save_build(&L->s3, img, len, err, sizeof err) != 0) { snprintf(pf->reason, sizeof pf->reason, "%.159s", err); return -1; }
+    } else {
+        *len = L->len;
+        if (!(*img = malloc(*len))) { snprintf(pf->reason, sizeof pf->reason, "out of memory"); return -1; }
+        memcpy(*img, L->buf, *len);
+        int rc = k.gen == 1 ? gen1_box_remove(*img, *len, L->s1, box, slot, err, sizeof err)
+                            : gen2_box_remove(*img, *len, L->s2, box, slot, err, sizeof err);
+        loaded_t chk = {0};
+        char e2[200];
+        chk.buf = *img; chk.len = *len;   /* borrowed, not freed */
+        if (rc == 0 && (parse_any(k, *img, *len, &chk, e2, sizeof e2) != 0 || !legacy_verify(L, &chk, box, slot, -1, NULL))) {
+            snprintf(err, sizeof err, "verification of the edited save failed");
+            rc = -1;
+        }
+        free(chk.s1); free(chk.s2);
+        if (rc != 0) { snprintf(pf->reason, sizeof pf->reason, "%.159s", err); free(*img); *img = NULL; return -1; }
+    }
+    pf->ok = true;
+    return 0;
+}
+
+/* Converts a record's payload to the destination generation. */
+static int dest_payload(const home_record_t *r, int gen, uint8_t *out, bool *converted, char *why, size_t n) {
+    int rg = home_record_gen(r);
+    *converted = false;
+    if (!rg) { snprintf(why, n, "Stored record has an unknown format."); return -1; }
+    if (gen == 3 || rg == 3) {
+        if (rg != gen) {
+            snprintf(why, n, gen == 3 ? "Gen I and Gen II Pokémon cannot go into Gen III games (those games have no way to trade with each other)."
+                                      : "Gen III Pokémon cannot go into Gen I or Gen II games.");
+            return -1;
+        }
+        memcpy(out, r->payload, r->payload_len);
+        return 0;
+    }
+    if (rg == gen) { memcpy(out, r->payload, r->payload_len); return 0; }
+    *converted = true;
+    return gen == 2 ? pk_convert_1to2(r->payload, out, why, n) : pk_convert_2to1(r->payload, out, why, n);
+}
+
+/* Picks a destination (box < 0: auto) and builds the post-withdraw image. */
+static int stage_withdraw(home_t *h, loaded_t *L, home_kind_t k, const home_record_t *r, int *box, int *slot,
+                          uint8_t **img, size_t *len, home_preflight_t *pf) {
+    memset(pf, 0, sizeof *pf);
+    *img = NULL;
+    uint8_t pay[GEN3_PK3_PARTY_SIZE];
+    if (r->state != REC_COMMITTED) { snprintf(pf->reason, sizeof pf->reason, "Record is mid-transaction."); return -1; }
+    if (dest_payload(r, k.gen, pay, &pf->converted, pf->reason, sizeof pf->reason) != 0) return -1;
+    int home_identical = home_count_identical_fmt(h, r->format, r->payload, r->payload_len);
+    char err[200];
+    if (k.gen == 3) {
+        if (*box < 0) {
+            int cb = gen3_current_box(&L->s3);
+            for (int n = 0; n < GEN3_BOXES && *box < 0; n++) {
+                int b = (cb + n) % GEN3_BOXES;
+                for (int s = 0; s < GEN3_BOX_SLOTS; s++)
+                    if (gen3_pk3_is_empty(gen3_box_raw(&L->s3, b, s))) { *box = b; *slot = s; break; }
+            }
+            if (*box < 0) { snprintf(pf->reason, sizeof pf->reason, "The destination boxes are full."); return -1; }
+        }
+        bool conv = pf->converted;
+        home_preflight_withdraw(r, &L->s3, *box, *slot, home_identical, pf);
+        pf->converted = conv;
+        if (!pf->ok) return -1;
+        pf->ok = false;
+        gen3_box_set(&L->s3, *box, *slot, pay);
+        if (gen3_save_build(&L->s3, img, len, err, sizeof err) != 0) { snprintf(pf->reason, sizeof pf->reason, "%.159s", err); return -1; }
+        pf->ok = true;
+        return 0;
+    }
+    int nb = nboxes_of(k.gen);
+    char why[160] = "";
+    if (*box < 0) {
+        int cb = k.gen == 1 ? L->s1->cur_box : L->s2->cur_box;
+        for (int n = 0; n < nb && *box < 0; n++) {
+            int b = (cb + n) % nb;
+            char w[160];
+            if (legacy_writable(L, b, w, sizeof w) && legacy_count(L, b) < 20) *box = b;
+            else if (!why[0] && legacy_count(L, b) < 20) snprintf(why, sizeof why, "%s", w);
+        }
+        if (*box < 0) { snprintf(pf->reason, sizeof pf->reason, "%s", why[0] ? why : "The destination boxes are full."); return -1; }
+    } else if (!legacy_writable(L, *box, why, sizeof why)) {
+        snprintf(pf->reason, sizeof pf->reason, "%s", why); return -1;
+    }
+    if (legacy_count(L, *box) >= 20) { snprintf(pf->reason, sizeof pf->reason, "That box is full."); return -1; }
+    *slot = legacy_count(L, *box);
+    int fb;
+    if (dup_refused(r, count_copies(L, pay, &fb), home_identical)) {
+        if (fb == nb) snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save's party. Refusing to duplicate.");
+        else snprintf(pf->reason, sizeof pf->reason, "An identical Pokémon is already in this save (box %d). Refusing to duplicate.", fb + 1);
+        return -1;
+    }
+    *len = L->len;
+    if (!(*img = malloc(*len))) { snprintf(pf->reason, sizeof pf->reason, "out of memory"); return -1; }
+    memcpy(*img, L->buf, *len);
+    int rc = k.gen == 1 ? gen1_box_append(*img, *len, L->s1, *box, pay, err, sizeof err)
+                        : gen2_box_append(*img, *len, L->s2, *box, pay, err, sizeof err);
+    loaded_t chk = {0};
+    char e2[200];
+    chk.buf = *img; chk.len = *len;   /* borrowed, not freed */
+    if (rc == 0 && (parse_any(k, *img, *len, &chk, e2, sizeof e2) != 0 || !legacy_verify(L, &chk, -1, -1, *box, pay))) {
+        snprintf(err, sizeof err, "verification of the edited save failed");
+        rc = -1;
+    }
+    free(chk.s1); free(chk.s2);
+    if (rc != 0) { snprintf(pf->reason, sizeof pf->reason, "%.159s", err); free(*img); *img = NULL; return -1; }
+    pf->ok = true;
+    return 0;
+}
+
+void home_check_deposit(home_t *h, const char *save_path, home_kind_t k, int box, int slot, home_preflight_t *pf) {
+    loaded_t L;
+    memset(pf, 0, sizeof *pf);
+    if (load_any(h, save_path, k, &L, pf->reason, sizeof pf->reason) != 0) return;
+    home_record_t r;
+    memset(&r, 0, sizeof r);
+    uint8_t *img; size_t len;
+    stage_deposit(h, &L, k, box, slot, &r, &img, &len, pf);
+    free(img);
+    free_any(&L);
+}
+
+void home_check_withdraw(home_t *h, const char *uuid, const char *save_path, home_kind_t k, int *box, int *slot,
+                         home_preflight_t *pf) {
+    memset(pf, 0, sizeof *pf);
+    home_record_t r;
+    if (home_record_read(h, uuid, &r) != 0) { snprintf(pf->reason, sizeof pf->reason, "This HOME record cannot be read."); return; }
+    loaded_t L;
+    if (load_any(h, save_path, k, &L, pf->reason, sizeof pf->reason) != 0) return;
+    uint8_t *img; size_t len;
+    stage_withdraw(h, &L, k, &r, box, slot, &img, &len, pf);
+    free(img);
+    free_any(&L);
+}
+
+/* ---- transactions ---- */
 static int write_and_verify(home_t *h, const char *path, const uint8_t *img, size_t len, const uint8_t post[20]) {
     if (pk_write_file_atomic(path, img, len) != 0) { seterr(h, "writing save failed: %s", strerror(errno)); return -1; }
     uint8_t chk[20];
@@ -405,41 +696,41 @@ static int write_and_verify(home_t *h, const char *path, const uint8_t *img, siz
 
 static void journal_path(const home_t *h, char *p, size_t n) { path_of(h, p, n, "journal/txn.journal", NULL); }
 
-int home_deposit_gen3(home_t *h, const char *save_path, gen3_game_t hint, const char *source_id, int box, int slot,
-                      int home_box, int home_slot, char out_uuid[HOME_UUID_LEN + 1]) {
-    gen3_save_t sv;
-    uint8_t pre[20], post[20];
-    char hex[41], jp[700], backup[700], num[32];
-    if (load_save(h, save_path, hint, &sv, pre) != 0) return -1;
-    home_preflight_t pf;
-    home_preflight_deposit(&sv, box, slot, &pf);
-    if (!pf.ok) { seterr(h, "%s", pf.reason); gen3_save_free(&sv); return -1; }
-    long long need = 4LL * (long long)sv.size;
-    long long fs1 = pk_free_space(h->root), fs2 = pk_free_space(save_path);
-    if ((fs1 >= 0 && fs1 < need) || (fs2 >= 0 && fs2 < need)) { seterr(h, "not enough free space"); gen3_save_free(&sv); return -1; }
+static const char *source_name(home_kind_t k, const loaded_t *L) {
+    if (k.gen == 3) return gen3_game_name(L->s3.game);
+    if (k.gen == 2) return gen2_game_name(L->s2->game);
+    return "Red/Blue/Yellow";
+}
 
+int home_deposit(home_t *h, const char *save_path, home_kind_t k, const char *source_id, int box, int slot,
+                 int home_box, int home_slot, char out_uuid[HOME_UUID_LEN + 1]) {
+    loaded_t L;
+    uint8_t post[20];
+    char hex[41], jp[700], backup[700], num[32];
+    if (load_any(h, save_path, k, &L, h->last_error, sizeof h->last_error) != 0) { pk_log("HOME: %s", h->last_error); return -1; }
     home_record_t r;
     memset(&r, 0, sizeof r);
+    uint8_t *img; size_t len;
+    home_preflight_t pf;
+    if (stage_deposit(h, &L, k, box, slot, &r, &img, &len, &pf) != 0) { seterr(h, "%s", pf.reason); free_any(&L); return -1; }
+    long long need = 4LL * (long long)len;
+    long long fs1 = pk_free_space(h->root), fs2 = pk_free_space(save_path);
+    if ((fs1 >= 0 && fs1 < need) || (fs2 >= 0 && fs2 < need)) { seterr(h, "not enough free space"); free(img); free_any(&L); return -1; }
+
     pk_uuid(r.uuid);
-    r.format = REC_FMT_PK3;
     r.state = REC_PENDING_DEPOSIT;
     r.provenance = PROV_GAME_SAVE;
     r.created = (uint64_t)time(NULL);
-    snprintf(r.source_game, sizeof r.source_game, "%s", source_id ? source_id : gen3_game_name(sv.game));
-    memcpy(r.source_save_sha1, pre, 20);
+    snprintf(r.source_game, sizeof r.source_game, "%s", source_id ? source_id : source_name(k, &L));
+    memcpy(r.source_save_sha1, L.sha, 20);
     r.source_box = (uint8_t)box;
     r.source_slot = (uint8_t)slot;
-    r.payload_len = GEN3_PK3_BOX_SIZE;
-    memcpy(r.payload, gen3_box_raw(&sv, box, slot), GEN3_PK3_BOX_SIZE);
-    {
-        int fb, total = count_in_save(&sv, r.payload, &fb) + home_count_identical(h, r.payload);
-        r.copies_at_deposit = (uint8_t)(total > 255 ? 255 : total);
-    }
+    pk_sha1(img, len, post);
 
     txn_journal_t j;
     journal_path(h, jp, sizeof jp);
-    if (txn_begin(&j, jp) != 0) { seterr(h, "cannot create journal"); gen3_save_free(&sv); return -1; }
-    pk_hex(pre, 20, hex);
+    if (txn_begin(&j, jp) != 0) { seterr(h, "cannot create journal"); free(img); free_any(&L); return -1; }
+    pk_hex(L.sha, 20, hex);
     txn_put(&j, "op", "deposit");
     txn_put(&j, "save", save_path);
     txn_put(&j, "save_pre_sha1", hex);
@@ -448,31 +739,22 @@ int home_deposit_gen3(home_t *h, const char *save_path, gen3_game_t hint, const 
     snprintf(num, sizeof num, "%d", home_slot); txn_put(&j, "home_slot", num);
     txn_put(&j, "phase", "BEGIN");
     pk_fault_point("deposit_after_begin");
+    free_any(&L);
 
     char label[128];
     snprintf(label, sizeof label, "%s", strrchr(save_path, '/') ? strrchr(save_path, '/') + 1 : save_path);
     if (vault_snapshot(h->root, label, save_path, VAULT_KEEP, backup, sizeof backup, NULL) != 0) {
         seterr(h, "backup failed; nothing was changed");
-        txn_end(&j); gen3_save_free(&sv); return -1;
+        txn_end(&j); free(img); return -1;
     }
     txn_put(&j, "backup", backup);
     txn_put(&j, "phase", "BACKUP_OK");
     pk_fault_point("deposit_after_backup");
 
-    if (home_record_write(h, &r) != 0) { seterr(h, "cannot write HOME record"); txn_end(&j); gen3_save_free(&sv); return -1; }
+    if (home_record_write(h, &r) != 0) { seterr(h, "cannot write HOME record"); txn_end(&j); free(img); return -1; }
     txn_put(&j, "phase", "RECORD_STAGED");
     pk_fault_point("deposit_after_record");
 
-    gen3_box_set(&sv, box, slot, NULL);
-    uint8_t *img; size_t len;
-    char err[200];
-    if (gen3_save_build(&sv, &img, &len, err, sizeof err) != 0) {
-        seterr(h, "%s", err);
-        home_recover(h); /* rolls back the pending record */
-        gen3_save_free(&sv);
-        return -1;
-    }
-    pk_sha1(img, len, post);
     pk_hex(post, 20, hex);
     txn_put(&j, "save_post_sha1", hex);
     txn_put(&j, "phase", "SAVE_STAGED");
@@ -480,7 +762,6 @@ int home_deposit_gen3(home_t *h, const char *save_path, gen3_game_t hint, const 
 
     int wr = write_and_verify(h, save_path, img, len, post);
     free(img);
-    gen3_save_free(&sv);
     if (wr != 0) { home_recover(h); return -1; }
     txn_put(&j, "phase", "SAVE_COMMITTED");
     pk_fault_point("deposit_after_commit");
@@ -490,24 +771,26 @@ int home_deposit_gen3(home_t *h, const char *save_path, gen3_game_t hint, const 
     return 0;
 }
 
-int home_withdraw_gen3(home_t *h, const char *uuid, const char *save_path, gen3_game_t hint, int box, int slot) {
+int home_withdraw(home_t *h, const char *uuid, const char *save_path, home_kind_t k, int box, int slot) {
     home_record_t r;
     if (home_record_read(h, uuid, &r) != 0) { seterr(h, "record %s unreadable", uuid); return -1; }
-    gen3_save_t sv;
-    uint8_t pre[20], post[20];
+    loaded_t L;
+    uint8_t post[20];
     char hex[41], jp[700], backup[700], num[32];
-    if (load_save(h, save_path, hint, &sv, pre) != 0) return -1;
+    if (load_any(h, save_path, k, &L, h->last_error, sizeof h->last_error) != 0) { pk_log("HOME: %s", h->last_error); return -1; }
+    uint8_t *img; size_t len;
     home_preflight_t pf;
-    home_preflight_withdraw(&r, &sv, box, slot, home_count_identical(h, r.payload), &pf);
-    if (!pf.ok) { seterr(h, "%s", pf.reason); gen3_save_free(&sv); return -1; }
-    long long need = 4LL * (long long)sv.size;
+    if (stage_withdraw(h, &L, k, &r, &box, &slot, &img, &len, &pf) != 0) { seterr(h, "%s", pf.reason); free_any(&L); return -1; }
+    long long need = 4LL * (long long)len;
     long long fs1 = pk_free_space(h->root), fs2 = pk_free_space(save_path);
-    if ((fs1 >= 0 && fs1 < need) || (fs2 >= 0 && fs2 < need)) { seterr(h, "not enough free space"); gen3_save_free(&sv); return -1; }
+    if ((fs1 >= 0 && fs1 < need) || (fs2 >= 0 && fs2 < need)) { seterr(h, "not enough free space"); free(img); free_any(&L); return -1; }
+    pk_sha1(img, len, post);
 
     txn_journal_t j;
     journal_path(h, jp, sizeof jp);
-    if (txn_begin(&j, jp) != 0) { seterr(h, "cannot create journal"); gen3_save_free(&sv); return -1; }
-    pk_hex(pre, 20, hex);
+    if (txn_begin(&j, jp) != 0) { seterr(h, "cannot create journal"); free(img); free_any(&L); return -1; }
+    pk_hex(L.sha, 20, hex);
+    free_any(&L);
     txn_put(&j, "op", "withdraw");
     txn_put(&j, "save", save_path);
     txn_put(&j, "save_pre_sha1", hex);
@@ -521,24 +804,17 @@ int home_withdraw_gen3(home_t *h, const char *uuid, const char *save_path, gen3_
     snprintf(label, sizeof label, "%s", strrchr(save_path, '/') ? strrchr(save_path, '/') + 1 : save_path);
     if (vault_snapshot(h->root, label, save_path, VAULT_KEEP, backup, sizeof backup, NULL) != 0) {
         seterr(h, "backup failed; nothing was changed");
-        txn_end(&j); gen3_save_free(&sv); return -1;
+        txn_end(&j); free(img); return -1;
     }
     txn_put(&j, "backup", backup);
     txn_put(&j, "phase", "BACKUP_OK");
     pk_fault_point("withdraw_after_backup");
 
     r.state = REC_PENDING_WITHDRAW;
-    if (home_record_write(h, &r) != 0) { seterr(h, "cannot update record"); home_recover(h); gen3_save_free(&sv); return -1; }
+    if (home_record_write(h, &r) != 0) { seterr(h, "cannot update record"); home_recover(h); free(img); return -1; }
     txn_put(&j, "phase", "RECORD_STAGED");
     pk_fault_point("withdraw_after_record");
 
-    gen3_box_set(&sv, box, slot, r.payload);
-    uint8_t *img; size_t len;
-    char err[200];
-    if (gen3_save_build(&sv, &img, &len, err, sizeof err) != 0) {
-        seterr(h, "%s", err); home_recover(h); gen3_save_free(&sv); return -1;
-    }
-    pk_sha1(img, len, post);
     pk_hex(post, 20, hex);
     txn_put(&j, "save_post_sha1", hex);
     txn_put(&j, "phase", "SAVE_STAGED");
@@ -546,11 +822,21 @@ int home_withdraw_gen3(home_t *h, const char *uuid, const char *save_path, gen3_
 
     int wr = write_and_verify(h, save_path, img, len, post);
     free(img);
-    gen3_save_free(&sv);
     if (wr != 0) { home_recover(h); return -1; }
     txn_put(&j, "phase", "SAVE_COMMITTED");
     pk_fault_point("withdraw_after_commit");
     return home_recover(h);
+}
+
+int home_deposit_gen3(home_t *h, const char *save_path, gen3_game_t hint, const char *source_id, int box, int slot,
+                      int home_box, int home_slot, char out_uuid[HOME_UUID_LEN + 1]) {
+    home_kind_t k = {3, hint, GEN2_GAME_UNKNOWN};
+    return home_deposit(h, save_path, k, source_id, box, slot, home_box, home_slot, out_uuid);
+}
+
+int home_withdraw_gen3(home_t *h, const char *uuid, const char *save_path, gen3_game_t hint, int box, int slot) {
+    home_kind_t k = {3, hint, GEN2_GAME_UNKNOWN};
+    return home_withdraw(h, uuid, save_path, k, box, slot);
 }
 
 /* ---- recovery ---- */

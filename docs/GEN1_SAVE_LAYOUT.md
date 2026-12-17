@@ -68,3 +68,15 @@ invalid. Gen I has no gender, shininess, held items, natures or abilities.
 Text uses the same English charmap as Gen II (PokéOS reuses the Gen II
 codec; 0x50 terminates). Japanese Red/Green/Blue/Yellow use a different
 layout and are launch-only.
+
+## Writing (PICO HOME, `gen1_box_remove` / `gen1_box_append`)
+The game loads the current box from 0x30C0 (part of the main checksummed
+block) and only copies it back to its bank slot when the player changes
+box; the bank copy of the current box is therefore ignored. Box lists are
+packed: removing shifts the following entries down and zeroes the freed
+slot; appending writes at index `count`. After a change PokéOS recomputes
+the main checksum (current box) or the bank's all-box checksum (bank+0x1A4C
+over 6 × 0x462) and that box's per-box checksum (bank+0x1A4D+i). Bit 7 of
+the current-box byte (file offset 0x284C) says the
+banks were initialised; until then the game would wipe them on the first box
+change (`EmptyAllSRAMBoxes`), so PokéOS refuses non-current boxes.

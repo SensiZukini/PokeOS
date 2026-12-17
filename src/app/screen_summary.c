@@ -85,6 +85,7 @@ static void summary_draw_gen2(app_t *a) {
         kv(a, y + 42, "Friendship", l);
         kv(a, y + 56, "Pokérus", p->pokerus ? ((p->pokerus & 15) ? "Infected" : "Cured") : "None");
         kv(a, y + 70, "Stored in", a->summary.source_label);
+        if (a->summary.from_home) kv(a, y + 84, "Origin save", a->summary.rec.source_game);
         kv(a, y + 84, "Access", "Read-only (Gen II)");
     } else if (a->summary_page == 1) {
         static const char *names[] = {"HP", "Attack", "Defense", "Speed", "Sp. Atk", "Sp. Def"};
@@ -174,6 +175,7 @@ static void summary_draw_gen1(app_t *a) {
         kv(a, y + 28, "HP", l);
         kv(a, y + 42, "Met", "Not recorded (Gen I)");
         kv(a, y + 56, "Stored in", a->summary.source_label);
+        if (a->summary.from_home) kv(a, y + 70, "Origin save", a->summary.rec.source_game);
         kv(a, y + 70, "Access", "Read-only (Gen I)");
     } else if (a->summary_page == 1) {
         static const char *names[] = {"HP", "Attack", "Defense", "Speed", "Special"};

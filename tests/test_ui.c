@@ -116,6 +116,18 @@ static void add_red(char *save_path, size_t n) {
 
 static app_t app;
 
+static int crystal_box_count(const char *path, int box) {
+    gen2_save_t *sv = malloc(sizeof *sv);
+    uint8_t *b; size_t n; char err[160];
+    int r = -1;
+    if (sv && pk_read_file(path, &b, &n, 1 << 20) == 0) {
+        if (gen2_save_load(sv, b, n, GEN2_GAME_C, err, sizeof err) == 0) r = sv->boxes[box].count;
+        free(b);
+    }
+    free(sv);
+    return r;
+}
+
 static void run(const char *script) {
     setenv("POKEOS_SCRIPT", script, 1);
     const char *dirs[3] = {roms[0], roms[1], roms[2]};
@@ -247,14 +259,26 @@ int main(void) {
     CHECK(strstr(app.summary.source_label, "Crystal") != NULL);
     app_shutdown(&app); plat_quit();
 
-    /* 9. X on a Gen II source never writes, even with writes enabled */
-    run("down right a y right x");
-    CHECK(app.cfg.experimental_writes);
-    CHECK(strstr(app.toast, "view-only") != NULL);
-    CHECK_EQ(home_count(&app.home), 0);
+    /* 9. Gen II transfers (writes are on since flow 3).  Sources cycle HOME ->
+     * Crystal -> Emerald.  Deposit Lugia (Crystal box 1, slot 2). */
+    run("down right a y right x a");
+    CHECK_EQ(home_count(&app.home), 1);
+    CHECK(strstr(app.toast, "Deposited") != NULL);
     app_shutdown(&app); plat_quit();
-    pk_file_sha1(csav, ca);
-    CHECK(memcmp(cb, ca, 20) == 0);
+    CHECK_EQ(crystal_box_count(csav, 0), 1);
+    /* Emerald as destination (START on its view): Gen II -> Gen III refused */
+    run("down right a y y start x");
+    CHECK(strstr(app.toast, "cannot go into Gen III") != NULL);
+    CHECK_EQ(home_count(&app.home), 1);
+    app_shutdown(&app); plat_quit();
+    CHECK_EQ(save_box_count(), 1);
+    /* Crystal as destination: withdraw back (appended to its current box) */
+    run("down right a y start x a");
+    CHECK_EQ(home_count(&app.home), 0);
+    CHECK(strstr(app.toast, "Sent to") != NULL);
+    app_shutdown(&app); plat_quit();
+    CHECK_EQ(crystal_box_count(csav, 0), 2);
+    pk_file_sha1(csav, cb);
 
     /* 10. trainer cards, Pokédex and game info render with the Gen II save */
     run("down down a right b b down down right a right left b down down down a a b b b");
@@ -278,12 +302,34 @@ int main(void) {
     CHECK(strstr(app.summary.source_label, "Red") != NULL);
     app_shutdown(&app); plat_quit();
 
-    /* 12. X on a Gen I source never writes, even with writes enabled */
-    run("down right a y right x");
-    CHECK(app.cfg.experimental_writes);
-    CHECK(strstr(app.toast, "Gen I saves are view-only") != NULL);
+    /* 12. Gen I transfers: sources cycle HOME -> Red -> Crystal -> Emerald.
+     * Deposit Red's Magnemite, then withdraw it into Crystal (Time Capsule
+     * conversion), and send Crystal's Lugia nowhere in Gen I. */
+    run("down right a y x a");
+    CHECK_EQ(home_count(&app.home), 1);
+    app_shutdown(&app); plat_quit();
+    run("down right a y y start x a");
     CHECK_EQ(home_count(&app.home), 0);
     app_shutdown(&app); plat_quit();
+    CHECK_EQ(crystal_box_count(csav, 0), 3);
+    {
+        gen2_save_t *sv = malloc(sizeof *sv);
+        uint8_t *b; size_t n; char err[160];
+        CHECK_EQ(pk_read_file(csav, &b, &n, 1 << 20), 0);
+        CHECK_EQ(gen2_save_load(sv, b, n, GEN2_GAME_C, err, sizeof err), 0);
+        CHECK_EQ(sv->boxes[0].mons[2].species, 81);
+        CHECK_EQ(sv->boxes[0].mons[2].happiness, 70);
+        free(b);
+        free(sv);
+    }
+    run("down right a y y right x a");          /* Lugia from Crystal to HOME */
+    CHECK_EQ(home_count(&app.home), 1);
+    app_shutdown(&app); plat_quit();
+    run("down right a y start x");               /* Red as destination: refused */
+    CHECK(strstr(app.toast, "does not exist") != NULL);
+    CHECK_EQ(home_count(&app.home), 1);
+    app_shutdown(&app); plat_quit();
+    pk_file_sha1(rsav, rb);
 
     /* 13. trainer cards, Pokédex and game info render with the Gen I save */
     run("down down a right right b b down down right a right left b down down down a a b b b");
