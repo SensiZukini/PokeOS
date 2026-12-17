@@ -1,0 +1,127 @@
+/* UI flow tests: drive the real app state machine with scripted keys via
+ * the headless platform, on a synthetic demo environment. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app/app.h"
+#include "app/platform.h"
+#include "core/gen3_synth.h"
+#include "core/library.h"
+#include "core/util.h"
+#include "testlib.h"
+
+static char dir[512], roms[3][600], home[600], data[600];
+
+static void make_env(void) {
+    snprintf(dir, sizeof dir, "%s", t_tmpdir("ui"));
+    snprintf(roms[0], 600, "%s/Game Boy Advance", dir);
+    snprintf(roms[1], 600, "%s/Game Boy Color", dir);
+    snprintf(roms[2], 600, "%s/Game Boy", dir);
+    snprintf(home, sizeof home, "%s/fkhome", dir);
+    snprintf(data, sizeof data, "%s/PokeOS", dir);
+    for (int i = 0; i < 3; i++) pk_mkdirs(roms[i]);
+    uint8_t rom[0x200] = {0};
+    const uint8_t logo4[4] = {0x24, 0xFF, 0xAE, 0x51};
+    memcpy(rom + 4, logo4, 4);
+    memcpy(rom + 0xA0, "POKEMON EMER", 12);
+    memcpy(rom + 0xAC, "BPEE", 4);
+    rom[0xB2] = 0x96;
+    uint8_t c = 0;
+    for (int i = 0xA0; i <= 0xBC; i++) c = (uint8_t)(c - rom[i]);
+    rom[0xBD] = (uint8_t)(c - 0x19);
+    char p[700];
+    snprintf(p, sizeof p, "%s/Emerald.gba", roms[0]);
+    pk_write_file_atomic(p, rom, sizeof rom);
+    /* synthetic save where picoarch would keep it */
+    snprintf(p, sizeof p, "%s/.picoarch/data/gpsp", home);
+    pk_mkdirs(p);
+    snprintf(p, sizeof p, "%s/.picoarch/data/gpsp/Emerald.sav", home);
+    static uint8_t boxes[GEN3_BOXES * GEN3_BOX_SLOTS][GEN3_PK3_BOX_SIZE];
+    static bool occ[GEN3_BOXES * GEN3_BOX_SLOTS];
+    gen3_synth_mon_t m1 = {252, 5, 0x12345678, NULL, 0, {1, 43, 0, 0}, false};
+    gen3_synth_mon_t m2 = {255, 14, 0x9ABCDEF1, "BLAZE", 0, {10, 45, 52, 0}, false};
+    gen3_synth_pk3(&m1, 12345, 54321, boxes[0]); occ[0] = true;
+    gen3_synth_pk3(&m2, 12345, 54321, boxes[1]); occ[1] = true;
+    static uint8_t img[GEN3_SAVE_SIZE];
+    gen3_synth_save_t cfg = {GEN3_GAME_E, "MAY", 12345, 54321, 10, true, 3};
+    gen3_synth_save(&cfg, (const uint8_t(*)[GEN3_PK3_BOX_SIZE])boxes, occ, GEN3_BOXES * GEN3_BOX_SLOTS, img);
+    pk_write_file_atomic(p, img, sizeof img);
+}
+
+static app_t app;
+
+static void run(const char *script) {
+    setenv("POKEOS_SCRIPT", script, 1);
+    const char *dirs[3] = {roms[0], roms[1], roms[2]};
+    plat_init(1);
+    app_init(&app, data, dirs, 3, home);
+    while (!app.quit && !app.launch_rom[0]) {
+        app_tick(&app, plat_ticks());
+        if (app.dirty) { app_draw(&app); plat_present(&app.fb); }
+        int k = plat_wait_key(100);
+        if (k != KEY_NONE) app_key(&app, k);
+    }
+}
+
+static int save_box_count(void) {
+    char p[700];
+    snprintf(p, sizeof p, "%s/.picoarch/data/gpsp/Emerald.sav", home);
+    uint8_t *b; size_t n; char err[128];
+    gen3_save_t sv;
+    if (pk_read_file(p, &b, &n, 1 << 20)) return -1;
+    int r = gen3_save_load(&sv, b, n, GEN3_GAME_E, err, sizeof err);
+    free(b);
+    if (r) return -1;
+    int c = gen3_box_count(&sv, 0);
+    gen3_save_free(&sv);
+    return c;
+}
+
+int main(void) {
+    make_env();
+    uint8_t before[20], after[20];
+    char sp[700];
+    snprintf(sp, sizeof sp, "%s/.picoarch/data/gpsp/Emerald.sav", home);
+    pk_file_sha1(sp, before);
+
+    /* 1. writes are off by default: an attempted deposit must not touch the save */
+    run("down right a y x b b");
+    CHECK(!app.cfg.experimental_writes);
+    pk_file_sha1(sp, after);
+    CHECK(memcmp(before, after, 20) == 0);
+    CHECK_EQ(save_box_count(), 2);
+    app_shutdown(&app); plat_quit();
+
+    /* 2. library + launch request */
+    run("down a a");
+    CHECK_STR(app.launch_core, "gpsp");
+    CHECK(strstr(app.launch_rom, "Emerald.gba") != NULL);
+    app_shutdown(&app); plat_quit();
+
+    /* 3. enable writes (with confirmation), deposit slot 1 */
+    run("down down down a down a a b up up right a y x a");
+    CHECK(app.cfg.experimental_writes);
+    CHECK(app.home_ok);
+    CHECK_EQ(home_count(&app.home), 1);
+    app_shutdown(&app); plat_quit();
+    CHECK_EQ(save_box_count(), 1);
+
+    /* 4. cancelling a dialog changes nothing */
+    run("down right a y x b");
+    CHECK_EQ(home_count(&app.home), 1);
+    app_shutdown(&app); plat_quit();
+    CHECK_EQ(save_box_count(), 1);
+
+    /* 5. withdraw back: open the game first (destination), return to HOME, X, confirm */
+    run("down right a y y x a");
+    CHECK_EQ(home_count(&app.home), 0);
+    app_shutdown(&app); plat_quit();
+    CHECK_EQ(save_box_count(), 2);
+
+    /* 6. every screen renders without crashing */
+    run("down down a down a b b right a b down a right right b b down a down down down a down down down b b");
+    CHECK(!app.dlg_open);
+    app_shutdown(&app); plat_quit();
+    return t_report("test_ui");
+}

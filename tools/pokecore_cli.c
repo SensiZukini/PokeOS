@@ -1,0 +1,265 @@
+/* pokecore-cli: command-line access to PokéCore for diagnostics, tests and
+ * the PokéStudio desktop workflow. Read-only unless a write command is used.
+ *
+ *   pokecore-cli identify ROM
+ *   pokecore-cli inspect SAVE [rs|e|frlg]
+ *   pokecore-cli synth-save OUT [rs|e|frlg] [TRAINER]
+ *   pokecore-cli home-list ROOT
+ *   pokecore-cli deposit ROOT SAVE BOX SLOT [rs|e|frlg]
+ *   pokecore-cli withdraw ROOT UUID SAVE BOX SLOT [rs|e|frlg]
+ *   pokecore-cli recover ROOT
+ *   pokecore-cli vault-list ROOT LABEL
+ *   pokecore-cli demo DIR      (synthetic header-only ROM stubs + synthetic saves)
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "core/gen3.h"
+#include "core/gen3_synth.h"
+#include "core/home.h"
+#include "core/library.h"
+#include "core/rom.h"
+#include "core/util.h"
+#include "core/vault.h"
+#include "data/gen3_data.h"
+
+static gen3_game_t parse_game(const char *s) {
+    if (!s) return GEN3_GAME_UNKNOWN;
+    if (!strcmp(s, "rs")) return GEN3_GAME_RS;
+    if (!strcmp(s, "e")) return GEN3_GAME_E;
+    if (!strcmp(s, "frlg")) return GEN3_GAME_FRLG;
+    return GEN3_GAME_UNKNOWN;
+}
+
+static int cmd_identify(const char *path) {
+    pk_rom_info_t ri;
+    if (pk_rom_identify_file(path, true, &ri) != 0) { fprintf(stderr, "cannot read %s\n", path); return 1; }
+    char sha[41];
+    pk_hex(ri.sha1, 20, sha);
+    printf("platform=%s\ntitle=%s\ncode=%s\nrevision=%d\nheader_ok=%d\nsize=%lld\ncrc32=%08x\nsha1=%s\n",
+           pk_platform_name(ri.platform), ri.title, ri.code, ri.revision, ri.header_ok, ri.size, ri.crc32, sha);
+    if (!ri.entry) { printf("recognised=0\n"); return 2; }
+    const pk_game_entry_t *e = ri.entry;
+    printf("recognised=1\nid=%s\ngame=%s\nlanguage=%s\ngeneration=%d\ncore=%s\n", e->id, e->title, e->language, e->generation, e->core);
+    printf("cap.launch=%s\ncap.read_boxes=%s\ncap.write_boxes=%s\n", pk_cap_name(e->caps.launch), pk_cap_name(e->caps.read_boxes),
+           pk_cap_name(e->caps.write_boxes));
+    return 0;
+}
+
+static int load(const char *path, gen3_game_t hint, gen3_save_t *sv) {
+    uint8_t *buf;
+    size_t len;
+    char err[200];
+    if (pk_read_file(path, &buf, &len, 1 << 20) != 0) { fprintf(stderr, "cannot read %s\n", path); return -1; }
+    int r = gen3_save_load(sv, buf, len, hint, err, sizeof err);
+    free(buf);
+    if (r) fprintf(stderr, "save rejected: %s\n", err);
+    return r;
+}
+
+static void print_mon(const char *where, const gen3_pk3_t *p) {
+    char nick[32], ot[32];
+    gen3_pk3_nickname(p, nick, sizeof nick);
+    gen3_pk3_ot_name(p, ot, sizeof ot);
+    printf("%s #%03u %-10s \"%s\" Lv%u %s%s%s OT=%s/%05u checksum=%s\n", where, p->national,
+           p->national ? pk_species_name_en[p->national] : "?", nick, p->level, gen3_natures[p->nature % 25].name_en,
+           p->shiny ? " shiny" : "", p->is_egg ? " egg" : "", ot, (unsigned)(p->otid & 0xFFFF), p->checksum_ok ? "ok" : "BAD");
+}
+
+static int cmd_inspect(const char *path, const char *g) {
+    gen3_save_t sv;
+    if (load(path, parse_game(g), &sv)) return 1;
+    char name[16];
+    gen3_trainer_name(&sv, name, sizeof name);
+    printf("layout=%s active_slot=%d counter=%u other_slot=%s\n", gen3_game_name(sv.game), sv.active_slot,
+           sv.slots[sv.active_slot].counter, sv.slots[!sv.active_slot].status == 1 ? "valid" : sv.slots[!sv.active_slot].status == 2 ? "corrupt" : "empty");
+    printf("trainer=%s tid=%05u play=%u:%02u:%02u dex_owned=%u dex_seen=%u\n", name, sv.tid, sv.play_hours, sv.play_minutes,
+           sv.play_seconds, sv.dex_owned, sv.dex_seen);
+    for (int i = 0; i < sv.party_count; i++) {
+        gen3_pk3_t p;
+        gen3_pk3_parse(sv.party[i], &p);
+        char w[16];
+        snprintf(w, sizeof w, "party%d", i + 1);
+        print_mon(w, &p);
+    }
+    for (int b = 0; b < GEN3_BOXES; b++)
+        for (int s = 0; s < GEN3_BOX_SLOTS; s++) {
+            const uint8_t *raw = gen3_box_raw(&sv, b, s);
+            if (gen3_pk3_is_empty(raw)) continue;
+            gen3_pk3_t p;
+            gen3_pk3_parse(raw, &p);
+            char w[16];
+            snprintf(w, sizeof w, "box%02d/%02d", b + 1, s + 1);
+            print_mon(w, &p);
+        }
+    gen3_save_free(&sv);
+    return 0;
+}
+
+static void synth(const char *out, gen3_game_t g, const char *trainer, uint16_t tid, int variant) {
+    static uint8_t boxes[GEN3_BOXES * GEN3_BOX_SLOTS][GEN3_PK3_BOX_SIZE];
+    static bool occ[GEN3_BOXES * GEN3_BOX_SLOTS];
+    memset(occ, 0, sizeof occ);
+    static const uint16_t pool[3][8] = {
+        {252, 255, 258, 263, 280, 304, 333, 371},
+        {1, 4, 7, 25, 133, 143, 147, 150},
+        {261, 270, 273, 278, 285, 296, 318, 349},
+    };
+    for (int i = 0; i < 8; i++) {
+        gen3_synth_mon_t m = {pool[variant % 3][i], (uint8_t)(5 + i * 7), 0x1000193u * (uint32_t)(i + 1 + variant * 13), NULL, 0, {33, 45, 0, 0}, false};
+        if (i == 3) m.pid = 0x00000000u ^ ((uint32_t)tid << 16) ^ tid;   /* shiny for this OT (sid 0 below) */
+        int slot = i < 6 ? i : 30 + (i - 6);
+        gen3_synth_pk3(&m, tid, 0, boxes[slot]);
+        occ[slot] = true;
+    }
+    static uint8_t img[GEN3_SAVE_SIZE];
+    gen3_synth_save_t cfg = {g, trainer, tid, 0, 40 + (uint32_t)variant, true, variant % 14};
+    gen3_synth_save(&cfg, (const uint8_t(*)[GEN3_PK3_BOX_SIZE])boxes, occ, GEN3_BOXES * GEN3_BOX_SLOTS, img);
+    if (pk_write_file_atomic(out, img, sizeof img) != 0) fprintf(stderr, "cannot write %s\n", out);
+}
+
+static int cmd_home_list(const char *root) {
+    home_t h;
+    if (home_open(&h, root) != 0) { fprintf(stderr, "home: %s\n", h.last_error); return 1; }
+    printf("records=%d boxes=%d recovered=%d\n", home_count(&h), h.nboxes, h.recovered_txns);
+    for (int b = 0; b < h.nboxes; b++)
+        for (int s = 0; s < HOME_BOX_SLOTS; s++) {
+            if (!h.boxes[b].slot[s][0]) continue;
+            home_record_t r;
+            if (home_record_read(&h, h.boxes[b].slot[s], &r) != 0) { printf("box%03d/%02d %s UNREADABLE\n", b + 1, s + 1, h.boxes[b].slot[s]); continue; }
+            gen3_pk3_t p;
+            gen3_pk3_parse(r.payload, &p);
+            char w[64];
+            snprintf(w, sizeof w, "box%03d/%02d %s from=%s", b + 1, s + 1, r.uuid, r.source_game);
+            print_mon(w, &p);
+        }
+    home_close(&h);
+    return 0;
+}
+
+static int cmd_deposit(int argc, char **argv) {
+    home_t h;
+    if (home_open(&h, argv[2]) != 0) { fprintf(stderr, "home: %s\n", h.last_error); return 1; }
+    int hb, hs;
+    char uuid[HOME_UUID_LEN + 1];
+    int rc = 1;
+    if (home_find_free(&h, &hb, &hs) == 0 &&
+        home_deposit_gen3(&h, argv[3], parse_game(argc > 6 ? argv[6] : NULL), NULL, atoi(argv[4]) - 1, atoi(argv[5]) - 1, hb, hs, uuid) == 0) {
+        printf("deposited uuid=%s home_box=%d slot=%d\n", uuid, hb + 1, hs + 1);
+        rc = 0;
+    } else fprintf(stderr, "deposit failed: %s\n", h.last_error);
+    home_close(&h);
+    return rc;
+}
+
+static int cmd_withdraw(int argc, char **argv) {
+    home_t h;
+    if (home_open(&h, argv[2]) != 0) { fprintf(stderr, "home: %s\n", h.last_error); return 1; }
+    int rc = home_withdraw_gen3(&h, argv[3], argv[4], parse_game(argc > 7 ? argv[7] : NULL), atoi(argv[5]) - 1, atoi(argv[6]) - 1);
+    if (rc) fprintf(stderr, "withdraw failed: %s\n", h.last_error);
+    else printf("withdrawn %s\n", argv[3]);
+    home_close(&h);
+    return rc ? 1 : 0;
+}
+
+static void write_stub_gba(const char *path, const char *title, const char *code) {
+    uint8_t rom[0x200] = {0};
+    const uint8_t logo4[4] = {0x24, 0xFF, 0xAE, 0x51};   /* identifier checks these 4 bytes only */
+    memcpy(rom + 4, logo4, 4);
+    memcpy(rom + 0xA0, title, strlen(title));
+    memcpy(rom + 0xAC, code, 4);
+    rom[0xB2] = 0x96;
+    uint8_t c = 0;
+    for (int i = 0xA0; i <= 0xBC; i++) c = (uint8_t)(c - rom[i]);
+    rom[0xBD] = (uint8_t)(c - 0x19);
+    pk_write_file_atomic(path, rom, sizeof rom);
+}
+
+static void write_stub_gb(const char *path, const char *title, uint8_t cgb) {
+    uint8_t rom[0x200] = {0};
+    const uint8_t logo4[4] = {0xCE, 0xED, 0x66, 0x66};
+    memcpy(rom + 0x104, logo4, 4);
+    memcpy(rom + 0x134, title, strlen(title));
+    rom[0x143] = cgb;
+    rom[0x14A] = 1;
+    uint8_t x = 0;
+    for (int i = 0x134; i <= 0x14C; i++) x = (uint8_t)(x - rom[i] - 1);
+    rom[0x14D] = x;
+    pk_write_file_atomic(path, rom, sizeof rom);
+}
+
+/* Demo environment for the host preview and screenshots. Every file is
+ * synthetic: ROM "stubs" are 512-byte headers (not playable), saves are
+ * generated by gen3_synth with OT "SYNTH". */
+static int cmd_demo(const char *dir) {
+    char p[700], gba[600], gbc[600], gb[600], home[600];
+    snprintf(gba, sizeof gba, "%s/roms/Game Boy Advance", dir);
+    snprintf(gbc, sizeof gbc, "%s/roms/Game Boy Color", dir);
+    snprintf(gb, sizeof gb, "%s/roms/Game Boy", dir);
+    snprintf(home, sizeof home, "%s/home", dir);
+    pk_mkdirs(gba); pk_mkdirs(gbc); pk_mkdirs(gb); pk_mkdirs(home);
+    snprintf(p, sizeof p, "%s/Emerald (demo stub).gba", gba); write_stub_gba(p, "POKEMON EMER", "BPEE");
+    snprintf(p, sizeof p, "%s/FireRed (demo stub).gba", gba); write_stub_gba(p, "POKEMON FIRE", "BPRE");
+    snprintf(p, sizeof p, "%s/Ruby (demo stub).gba", gba); write_stub_gba(p, "POKEMON RUBY", "AXVE");
+    snprintf(p, sizeof p, "%s/Crystal (demo stub).gbc", gbc); write_stub_gb(p, "PM_CRYSTAL", 0xC0);
+    snprintf(p, sizeof p, "%s/Red (demo stub).gb", gb); write_stub_gb(p, "POKEMON RED", 0x00);
+
+    library_t *lib = calloc(1, sizeof *lib);
+    const char *dirs[3] = {gba, gbc, gb};
+    library_paths_t lp = {{dirs[0], dirs[1], dirs[2]}, 3, home};
+    library_scan(lib, &lp);
+    int made = 0;
+    for (int i = 0; i < lib->count; i++) {
+        const lib_game_t *g = &lib->games[i];
+        if (!g->rom.entry || g->rom.entry->generation != 3) continue;
+        char sp[700];
+        library_save_path(&lp, g, ".sav", sp, sizeof sp);
+        char d[700];
+        snprintf(d, sizeof d, "%s", sp);
+        char *slash = strrchr(d, '/');
+        if (slash) { *slash = 0; pk_mkdirs(d); }
+        gen3_game_t gg = g->rom.entry->gen3_game;
+        synth(sp, gg, gg == GEN3_GAME_FRLG ? "RED" : gg == GEN3_GAME_E ? "MAY" : "BRENDAN", (uint16_t)(31000 + made * 1111), made);
+        printf("save %s\n", sp);
+        made++;
+    }
+    printf("demo ready: POKEOS_ROMS=%s/roms HOME=%s POKEOS_DATA=%s/data (%d games, %d synthetic saves)\n", dir, home, dir, lib->count, made);
+    free(lib);
+    return 0;
+}
+
+static int usage(void) {
+    fprintf(stderr, "usage: pokecore-cli identify|inspect|synth-save|home-list|deposit|withdraw|recover|vault-list|demo ...\n");
+    return 64;
+}
+
+int main(int argc, char **argv) {
+    if (argc < 2) return usage();
+    const char *c = argv[1];
+    if (!strcmp(c, "identify") && argc >= 3) return cmd_identify(argv[2]);
+    if (!strcmp(c, "inspect") && argc >= 3) return cmd_inspect(argv[2], argc > 3 ? argv[3] : NULL);
+    if (!strcmp(c, "synth-save") && argc >= 3) {
+        gen3_game_t g = parse_game(argc > 3 ? argv[3] : "e");
+        synth(argv[2], g ? g : GEN3_GAME_E, argc > 4 ? argv[4] : "SYNTH", 12345, 0);
+        return 0;
+    }
+    if (!strcmp(c, "home-list") && argc >= 3) return cmd_home_list(argv[2]);
+    if (!strcmp(c, "deposit") && argc >= 6) return cmd_deposit(argc, argv);
+    if (!strcmp(c, "withdraw") && argc >= 7) return cmd_withdraw(argc, argv);
+    if (!strcmp(c, "recover") && argc >= 3) {
+        home_t h;
+        if (home_open(&h, argv[2]) != 0) { fprintf(stderr, "home: %s\n", h.last_error); return 1; }
+        printf("recovered=%d needs_attention=%d\n", h.recovered_txns, h.needs_attention);
+        home_close(&h);
+        return 0;
+    }
+    if (!strcmp(c, "vault-list") && argc >= 4) {
+        vault_entry_t e[64];
+        int n = vault_list(argv[2], argv[3], e, 64);
+        for (int i = 0; i < n; i++) printf("%s %lld\n", e[i].path, e[i].size);
+        return 0;
+    }
+    if (!strcmp(c, "demo") && argc >= 3) return cmd_demo(argv[2]);
+    return usage();
+}

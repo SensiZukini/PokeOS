@@ -1,0 +1,110 @@
+/* PokéOS launcher application state. */
+#ifndef POKEOS_APP_H
+#define POKEOS_APP_H
+
+#include <stdbool.h>
+
+#include "app/input.h"
+#include "core/config.h"
+#include "core/gen3.h"
+#include "core/home.h"
+#include "core/library.h"
+#include "ui/widgets.h"
+
+#define POKEOS_VERSION "0.1.0-dev"
+
+enum {
+    SCR_HOME, SCR_WORLDS, SCR_GAMEINFO, SCR_PICO, SCR_SUMMARY, SCR_DEX, SCR_DEXENTRY,
+    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_COUNT
+};
+
+/* A Pokémon prepared for display (from a save slot or a HOME record). */
+typedef struct {
+    bool present;
+    gen3_pk3_t pk;
+    bool from_home;
+    home_record_t rec;     /* valid when from_home */
+    char source_label[64];
+} mon_view_t;
+
+typedef struct app {
+    fb_t fb;
+    ui_t ui;
+    pk_config_t cfg;
+    char data_root[512];
+    char config_path[600];
+    char log_path[600];
+    library_paths_t lpaths;
+    char rom_dir_store[4][512];
+    char picoarch_home[512];
+    library_t *lib;
+    home_t home;
+    bool home_ok;
+    char home_error[256];
+
+    int stack[12];
+    int depth;
+    bool dirty;
+    bool quit;
+
+    char toast[160];
+    bool toast_err;
+    unsigned toast_until;
+    unsigned now_ms;
+
+    /* confirm dialog */
+    bool dlg_open;
+    char dlg_title[48];
+    char dlg_body[320];
+    int dlg_action;
+    bool dlg_danger;
+
+    /* launch request (consumed by main after the loop exits) */
+    char launch_rom[512];
+    char launch_core[32];
+
+    /* shared selection for summary */
+    mon_view_t summary;
+    int summary_page;
+    int dex_selected;
+    int gameinfo_index;
+    bool home_visited;
+} app_t;
+
+void app_init(app_t *a, const char *data_root, const char *const *rom_dirs, int n_rom_dirs, const char *picoarch_home);
+void app_shutdown(app_t *a);
+void app_key(app_t *a, int key);
+void app_draw(app_t *a);
+void app_tick(app_t *a, unsigned now_ms);
+void app_push(app_t *a, int scr);
+void app_pop(app_t *a);
+void app_toast(app_t *a, const char *msg, bool err);
+void app_confirm(app_t *a, const char *title, const char *body, int action, bool danger);
+bool app_ensure_home(app_t *a);
+void app_rescan(app_t *a);
+
+/* Screens */
+void home_enter(app_t *a);   void home_key(app_t *a, int k);   void home_draw(app_t *a);
+void worlds_enter(app_t *a); void worlds_key(app_t *a, int k); void worlds_draw(app_t *a);
+void gameinfo_key(app_t *a, int k); void gameinfo_draw(app_t *a);
+void pico_enter(app_t *a);   void pico_key(app_t *a, int k);   void pico_draw(app_t *a);
+void pico_dialog_result(app_t *a, int action, bool ok);
+void summary_key(app_t *a, int k); void summary_draw(app_t *a);
+void dex_enter(app_t *a);    void dex_key(app_t *a, int k);    void dex_draw(app_t *a);
+void dexentry_key(app_t *a, int k); void dexentry_draw(app_t *a);
+void trainer_enter(app_t *a); void trainer_key(app_t *a, int k); void trainer_draw(app_t *a);
+void settings_enter(app_t *a); void settings_key(app_t *a, int k); void settings_draw(app_t *a);
+void settings_dialog_result(app_t *a, int action, bool ok);
+void about_key(app_t *a, int k); void about_draw(app_t *a);
+
+/* Launch helpers (launch.c) */
+void launch_game(app_t *a, int lib_index);
+const char *origin_game_name(int origin);
+/* Loads a Gen III save for a library game; returns 0 on success. */
+int app_load_gen3_save(app_t *a, const lib_game_t *g, gen3_save_t *sv, char *err, size_t errlen);
+bool game_has_gen3_saves(const lib_game_t *g);
+
+/* Dialog action ids */
+enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES };
+
+#endif

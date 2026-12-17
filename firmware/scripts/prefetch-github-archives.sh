@@ -1,0 +1,31 @@
+#!/bin/sh
+# Pre-populate the Buildroot download cache with tarballs that upstream
+# fetches from GitHub "/archive/" URLs. Some networks (including the build
+# environment used for PokéOS development) refuse those endpoints while
+# allowing git. Each tarball is produced from the exact pinned tag/commit
+# with `git archive`; Buildroot strips the top directory, so the extracted
+# tree is identical to GitHub's archive (bytes of the .tar.gz differ).
+#
+# Usage: prefetch-github-archives.sh <FunKey-OS checkout>/download
+set -eu
+DL="${1:?download dir}"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+fetch() { # repo ref pkgdir filename
+    repo="$1"; ref="$2"; pkg="$3"; file="$4"
+    out="$DL/$pkg/$file"
+    if [ -s "$out" ]; then echo "have $out"; return; fi
+    mkdir -p "$DL/$pkg"
+    d="$WORK/$pkg"
+    git init -q "$d"
+    git -C "$d" fetch -q --depth 1 "https://github.com/$repo" "$ref"
+    git -C "$d" archive --format=tar --prefix="${pkg}-src/" FETCH_HEAD | gzip -n > "$out.tmp"
+    mv "$out.tmp" "$out"
+    echo "made $out ($(git -C "$d" rev-parse FETCH_HEAD))"
+}
+
+fetch FunKey-Project/u-boot refs/tags/u-boot-FunKey-1.00 uboot u-boot-FunKey-1.00.tar.gz
+fetch DrUm78/linux refs/tags/v1.0-rg-nano linux v1.0-rg-nano.tar.gz
+fetch gcw0/FluidLite fdd05bad03cdb24d1f78b5fe3453842890c1b0e8 fluidlite fluidlite-fdd05bad03cdb24d1f78b5fe3453842890c1b0e8.tar.gz
+fetch dmtx/dmtx-utils refs/tags/v0.7.6 dmtx-utils dmtx-utils-0.7.6.tar.gz

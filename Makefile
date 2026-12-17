@@ -17,7 +17,7 @@ CORE_SRC = src/core/util.c src/core/gen3.c src/core/gen3_synth.c src/core/rom.c 
 UI_SRC   = src/ui/fb.c src/ui/font.c src/ui/theme.c src/ui/widgets.c src/data/font_data.c
 APP_SRC  = src/app/app.c src/app/screen_home.c src/app/screen_worlds.c src/app/screen_pico.c \
            src/app/screen_summary.c src/app/screen_dex.c src/app/screen_trainer.c \
-           src/app/screen_settings.c src/app/screen_transfer.c src/app/launch.c
+           src/app/screen_settings.c src/app/launch.c
 
 HOST_BUILD = build/host
 ARM_BUILD  = build/arm
@@ -34,7 +34,7 @@ arm_obj  = $(patsubst src/%.c,$(ARM_BUILD)/%.o,$(1))
 
 TESTS = test_util test_gen3 test_home test_txn test_rom test_ui
 
-.PHONY: all test arm shots clean data
+.PHONY: all test arm arm-test shots clean data
 
 all: $(HOST_BUILD)/pokeos-preview $(HOST_BUILD)/pokeos-headless $(HOST_BUILD)/pokecore-cli $(addprefix $(HOST_BUILD)/,$(TESTS))
 
@@ -89,6 +89,19 @@ $(ARM_BUILD)/tools/%.o: tools/%.c
 $(ARM_BUILD)/pokecore-cli: $(ARM_BUILD)/tools/pokecore_cli.o $(call arm_obj,$(CORE_SRC))
 	$(CROSS)gcc $^ -o $@ $(ARM_LDFLAGS)
 	$(CROSS)strip $@
+
+# Test suite cross-compiled for ARMv7 and executed under qemu-arm (user mode).
+QEMU ?= qemu-arm
+ARM_TESTS = $(filter-out test_ui,$(TESTS))
+$(ARM_BUILD)/tests/%.o: tests/%.c
+	@mkdir -p $(dir $@)
+	$(CROSS)gcc $(ARM_CFLAGS) -c $< -o $@
+
+$(ARM_BUILD)/test_%: $(ARM_BUILD)/tests/test_%.o $(ARM_BUILD)/tests/testlib.o $(call arm_obj,$(CORE_SRC))
+	$(CROSS)gcc $^ -o $@ $(ARM_LDFLAGS)
+
+arm-test: $(addprefix $(ARM_BUILD)/,$(ARM_TESTS))
+	@set -e; for t in $(ARM_TESTS); do echo "== arm $$t"; $(QEMU) -L $(SYSROOT) ./$(ARM_BUILD)/$$t; done
 
 shots: $(HOST_BUILD)/pokeos-headless
 	./tools/render_screenshots.sh
