@@ -1,0 +1,36 @@
+# Build output
+build/
+*.o
+*.a
+# Never commit game content or personal data
+*.gba
+*.gb
+*.gbc
+*.nds
+*.zip
+*.7z
+*.sav
+*.srm
+*.sa1
+*.st[0-9]
+*.rtc
+*.bin.corrupt-*
+bios/
+roms/
+saves/
+local_assets/
+user_imports/
+# Secrets
+.env
+*.pem
+*.key
+credentials*.json
+# Firmware build trees and images
+firmware/work/
+*.img
+*.img.gz
+*.img.xz
+# Editor/OS cruft
+.DS_Store
+*.swp
+__pycache__/

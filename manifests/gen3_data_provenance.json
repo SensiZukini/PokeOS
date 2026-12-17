@@ -1,0 +1,42 @@
+{
+  "generated_file": "gen3_data.c",
+  "sources": [
+    {
+      "repo": "https://github.com/pret/pokeemerald",
+      "commit": "6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516",
+      "files": [
+        "include/constants/species.h",
+        "include/constants/pokedex.h",
+        "src/data/pokemon/species_info.h",
+        "include/constants/items.h",
+        "src/data/items.h",
+        "charmap.txt"
+      ],
+      "rights": "Decompilation project without a license file; only factual mechanics tables (numbers, IDs, character code points) are extracted. No code or assets copied."
+    },
+    {
+      "repo": "https://github.com/PokeAPI/pokeapi",
+      "commit": "8ad646541e6b13fd4a51734ea7444bfd4da224be",
+      "files": [
+        "data/v2/csv/pokemon_species_names.csv",
+        "data/v2/csv/move_names.csv",
+        "data/v2/csv/ability_names.csv",
+        "data/v2/csv/nature_names.csv",
+        "data/v2/csv/natures.csv",
+        "data/v2/csv/type_names.csv"
+      ],
+      "license": "BSD-3-Clause"
+    }
+  ],
+  "coverage": {
+    "species_internal": 412,
+    "national": 386,
+    "moves": 354,
+    "abilities": 77,
+    "items": 377,
+    "languages": [
+      "en",
+      "ja-Hrkt"
+    ]
+  }
+}
