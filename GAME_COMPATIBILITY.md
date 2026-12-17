@@ -7,7 +7,8 @@ Source of truth: `src/core/rom.c` registry. Status meanings:
 
 Nothing is *Verified* yet. Real-save evidence so far (host only, see
 TEST_REPORT §6): one English Emerald and one English FireRed save read
-completely and survived a full PC → HOME → PC round trip byte-identically.
+completely and survived a full PC → HOME → PC round trip byte-identically;
+one English Red and one English Gold save read completely (read-only).
 Both stay Experimental until the written saves have been loaded by the real
 game on the device. "Play" means the stock FunKey-OS emulator is
 launched; it has not yet been exercised by PokéOS on a device.
@@ -35,8 +36,10 @@ show as "?". PokéOS has no Gen II write path at all.
 Gen I notes: Red, Blue and Yellow share one layout (pret/pokered and
 pret/pokeyellow symbol tables — see docs/GEN1_SAVE_LAYOUT.md). There is a
 single copy of the game data, so a save is used only if its checksum
-matches; each PC box in banks 2/3 is checked against its own checksum and
-shown as "damaged" if it fails. Types shown for Gen I Pokémon are the Gen I
+matches. PC boxes in banks 2/3 are validated by structure (count, species
+list, entries); a box is shown as "damaged" only if that is inconsistent.
+Their per-box checksums are not checked by the game itself, so a stale one is
+only reported by `pokecore-cli inspect1`. Types shown for Gen I Pokémon are the Gen I
 types (e.g. Magnemite is pure Electric). European non-English releases are
 believed to share the layout but are unconfirmed. PokéOS has no Gen I write
 path at all.

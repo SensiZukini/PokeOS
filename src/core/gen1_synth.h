@@ -24,7 +24,8 @@ typedef struct {
     uint16_t tid;
     uint8_t cur_box;         /* 0-based */
     bool boxes_initialized;  /* bit 7 of the current-box byte */
-    bool corrupt_box;        /* break the checksum of the first non-current bank box */
+    bool corrupt_box;        /* break the stored checksum of the first non-current bank box */
+    bool corrupt_box_list;   /* make the first non-current bank box's species list inconsistent */
 } gen1_synth_save_t;
 
 /* Writes a GEN1_SAVE_SIZE image into out.  boxes[box*20+slot] with

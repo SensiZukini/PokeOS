@@ -204,17 +204,16 @@ int gen1_save_load(gen1_save_t *sv, const uint8_t *buf, size_t len, char *err, s
         gen1_box_t *box = &sv->boxes[b];
         if (b == sv->cur_box) {
             parse_box(buf + GEN1_OFF_CUR_BOX, box);
+            box->checksum_ok = true;   /* covered by the main checksum */
         } else if (!sv->boxes_initialized) {
             memset(box, 0, sizeof *box);
             box->valid = true;
+            box->checksum_ok = true;
         } else {
             uint32_t bank = b < 6 ? 0x4000u : 0x6000u;
             uint32_t off = gen1_box_file_offset(b);
-            if (gen1_checksum(buf + off, GEN1_BOX_SIZE) != buf[bank + GEN1_BANK_BOX_SUMS + (uint32_t)(b % 6)]) {
-                memset(box, 0, sizeof *box);
-                continue;
-            }
             parse_box(buf + off, box);
+            box->checksum_ok = gen1_checksum(buf + off, GEN1_BOX_SIZE) == buf[bank + GEN1_BANK_BOX_SUMS + (uint32_t)(b % 6)];
         }
     }
     snprintf(sv->detail, sizeof sv->detail, "Red/Blue/Yellow layout");

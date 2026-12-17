@@ -27,8 +27,12 @@ static void fill_boxes(void) {
     boxes[11 * GEN1_BOX_SLOTS + 19] = b3; occ[11 * GEN1_BOX_SLOTS + 19] = true;
 }
 
+static void make2(uint8_t cur_box, bool init, bool corrupt, bool corrupt_list, uint8_t *out) {
+    gen1_synth_save_t cfg = {"RED", 0xBEEF, cur_box, init, corrupt, corrupt_list};
+    gen1_synth_save(&cfg, party, (int)PK_ARRAY_LEN(party), boxes, occ, out);
+}
 static void make(uint8_t cur_box, bool init, bool corrupt, uint8_t *out) {
-    gen1_synth_save_t cfg = {"RED", 0xBEEF, cur_box, init, corrupt};
+    gen1_synth_save_t cfg = {"RED", 0xBEEF, cur_box, init, corrupt, false};
     gen1_synth_save(&cfg, party, (int)PK_ARRAY_LEN(party), boxes, occ, out);
 }
 
@@ -124,8 +128,16 @@ static void t_load(void) {
     CHECK_EQ(sv->boxes[0].count, 2);
     CHECK_EQ(sv->boxes[4].count, 0);
     CHECK(sv->boxes[4].valid);
-    /* damaged bank box: marked invalid, the rest still loads */
+    /* stale per-box checksum (save editors; the game never checks it):
+     * box still readable, mismatch only reported */
     make(0, true, true, img);
+    CHECK_EQ(gen1_save_load(sv, img, GEN1_SAVE_SIZE, err, sizeof err), 0);
+    CHECK(sv->boxes[1].valid);
+    CHECK(!sv->boxes[1].checksum_ok);
+    CHECK(sv->boxes[4].valid && sv->boxes[4].checksum_ok);
+    CHECK_EQ(sv->boxes[4].count, 1);
+    /* inconsistent species list: that box invalid, the rest still loads */
+    make2(0, true, false, true, img);
     CHECK_EQ(gen1_save_load(sv, img, GEN1_SAVE_SIZE, err, sizeof err), 0);
     CHECK(!sv->boxes[1].valid);
     CHECK(sv->boxes[4].valid);

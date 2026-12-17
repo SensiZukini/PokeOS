@@ -137,8 +137,9 @@ void gen1_synth_save(const gen1_synth_save_t *cfg, const gen1_synth_mon_t *party
                 int b = bank * 6 + i;
                 out[base + GEN1_BANK_BOX_SUMS + (uint32_t)i] =
                     gen1_checksum(out + gen1_box_file_offset(b), GEN1_BOX_SIZE);
-                if (cfg->corrupt_box && !corrupt_done && b != cfg->cur_box) {
-                    out[gen1_box_file_offset(b) + 0x30] ^= 0x5A;
+                if ((cfg->corrupt_box || cfg->corrupt_box_list) && !corrupt_done && b != cfg->cur_box) {
+                    if (cfg->corrupt_box) out[base + GEN1_BANK_BOX_SUMS + (uint32_t)i] ^= 0x5A;
+                    if (cfg->corrupt_box_list) out[gen1_box_file_offset(b) + 1] = 0x1F;   /* MissingNo. */
                     corrupt_done = 1;
                 }
             }

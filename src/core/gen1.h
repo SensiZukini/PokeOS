@@ -9,8 +9,11 @@
  *   Bank 1: player name 0x2598, main data 0x25A3 (0x789 bytes), sprite data
  *   0x2D2C, party 0x2F2C, current box 0x30C0, checksum 0x3523 = complement
  *   of the 8-bit sum of 0x2598..0x3522.  Boxes 1-6 in bank 2, 7-12 in bank 3
- *   (0x462 stride) with per-box complemented checksums.  There is a single
- *   copy of the game data (no backup).
+ *   (0x462 stride) with per-box complemented checksums.  The game writes
+ *   those box checksums but never checks them when loading (pret
+ *   engine/menus/save.asm), so save editors often leave them stale; PokéOS
+ *   validates boxes structurally instead and only reports the checksum.
+ *   There is a single copy of the game data (no backup).
  * Japanese releases use a different layout; their saves fail validation.
  */
 #ifndef POKEOS_GEN1_H
@@ -75,7 +78,8 @@ typedef struct {
 typedef struct {
     uint8_t count;
     gen1_pk1_t mons[GEN1_BOX_SLOTS];
-    bool valid;             /* checksum and species list consistent */
+    bool valid;             /* count/species list/structures consistent */
+    bool checksum_ok;       /* stored per-box checksum matches (informational) */
 } gen1_box_t;
 
 typedef struct {

@@ -187,7 +187,8 @@ static int cmd_inspect1(const char *path) {
         print_mon1(w, &sv->party[i]);
     }
     for (int b = 0; b < GEN1_BOXES; b++) {
-        if (!sv->boxes[b].valid) { printf("box%02d damaged (checksum or species list)\n", b + 1); continue; }
+        if (!sv->boxes[b].valid) { printf("box%02d damaged (species list inconsistent)\n", b + 1); continue; }
+        if (!sv->boxes[b].checksum_ok) printf("box%02d note: stored box checksum is stale (not checked by the game)\n", b + 1);
         for (int s = 0; s < sv->boxes[b].count; s++) {
             char w[32];
             snprintf(w, sizeof w, "box%02d/%02d", b + 1, s + 1);

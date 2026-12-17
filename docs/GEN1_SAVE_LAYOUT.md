@@ -28,8 +28,11 @@ There is **one** copy of the game data (no backup copy as in Gen II/III).
 
 Checksum (`CalcCheckSum`): 8-bit sum of the bytes, then complemented
 (`cpl`). The main checksum covers 0x2598..0x3522. Each bank box has its own
-checksum over its 0x462 bytes; PokéOS checks the per-box value and marks a
-box "damaged" if it does not match.
+checksum over its 0x462 bytes. The game only writes these (on save and box
+change) and never verifies them when loading, and real saves carry stale
+values (B-016). PokéOS therefore validates each box by structure (count ≤ 20,
+species list consistent with the count and terminated by 0xFF) and reports a
+checksum mismatch only as information.
 
 Inside main data (offset from 0x25A3): Pokédex owned bits 0x000 (19),
 seen bits 0x013 (19), money 0x050 (3-byte BCD), rival name 0x053 (11),
