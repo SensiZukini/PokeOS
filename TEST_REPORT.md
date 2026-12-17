@@ -44,7 +44,8 @@ the device.
 | Image | Result | Size | sha256 |
 |---|---|---|---|
 | Upstream baseline (DrUm78 rg_nano @384286a5, unmodified sources) | built, `make image` exit 0 | 472,907,776 B (451 MiB); MBR: p1 100 MiB @2048, p2 350 MiB @206848 | `44ec99a3301d02ffb1596b5ffe20ba878facf5d0b752dba2ed58960bd4b74208` |
-| PokéOS (`firmware/build.sh pokeos`, commit ad46a9a + build fixes; **before** the Gen I adapter — not rebuilt since) | built, exit 0 | 472,907,776 B | `6edf87ae9623e1c272b7676d392adb5626e9c4d17c43e86485c7fc7feefeac87` |
+| PokéOS (`firmware/build.sh pokeos`, commit ad46a9a + build fixes; Gen II, no Gen I) | built, exit 0 (superseded) | 472,907,776 B | `6edf87ae9623e1c272b7676d392adb5626e9c4d17c43e86485c7fc7feefeac87` |
+| PokéOS (`firmware/build.sh pokeos`, commit 792e357: Gen I + Gen II read-only) | built, exit 0 | 472,907,776 B | `39fba242153ed19f2e64a4228d8f735e605adf6ad58ba39b9104097d81966bee` |
 
 Download workarounds used (network restrictions of the dev container only):
 HTTPS mirrors, `git archive` tarballs for GitHub `/archive/` URLs, openal
@@ -52,9 +53,11 @@ HTTPS mirrors, `git archive` tarballs for GitHub `/archive/` URLs, openal
 GitHub mirror. Host fixes: `/opt/FunKey-sdk` symlink + PATH and
 squashfs-tools for upstream's gmu package (BUILD.md).
 
-Checks on the PokéOS image (no device): rootfs partition extracted with
-`dd` and read with `debugfs`: `/usr/bin/pokeos` present (186,016 B, mode
-0755, identical sha256 to the package build output), frontend script has
+Checks on the PokéOS image (no device; repeated for the 792e357 image):
+rootfs partition extracted with `dd` and read with `debugfs`:
+`/usr/bin/pokeos` present (198,304 B in the 792e357 image, mode 0755,
+identical sha256 to buildroot's target-dir copy; it contains the Gen I
+strings), frontend script has
 `DEFAULT_FRONTEND=pokeos` and starts `/usr/bin/pokeos-session`. The
 `pokeos` binary taken out of the image runs under qemu-arm against the
 image's own target libraries: `--version` prints `PokéOS 0.1.0-dev`;

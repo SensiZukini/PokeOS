@@ -17,7 +17,7 @@ there unless the owner asks.
 | PokéUI launcher (all screens, EN + JP names, backups/restore, Gen I/II read-only views) | implemented, host + headless tested | test_ui, docs/screenshots |
 | ARM build (FunKey SDK) | builds; core tests pass under qemu-arm | `make arm`, `make arm-test` |
 | Upstream baseline image | **built** (451 MiB, sha256 in TEST_REPORT §5) | `make image` exit 0 |
-| PokéOS image | **built** with `firmware/build.sh pokeos`; binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
+| PokéOS image | **built** with `firmware/build.sh pokeos` from commit 792e357 (Gen I + II read-only); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
 | Real RG Nano | **never booted / never run** | – |
 | Real saves | **never tested** | – |
 
