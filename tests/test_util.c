@@ -2,6 +2,10 @@
 #include <string.h>
 #include "core/util.h"
 #include "testlib.h"
+#include "core/vault.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static void t_hashes(void) {
     uint8_t d[20];
@@ -42,8 +46,50 @@ static void t_files(void) {
     CHECK_EQ(u1[12], '4');
 }
 
+static void t_vault(void) {
+    const char *root = t_tmpdir("vault");
+    char src[600], p[700];
+    snprintf(src, sizeof src, "%s/game.sav", root);
+    /* five different contents in quick succession (same second) */
+    for (int i = 0; i < 5; i++) {
+        uint8_t data[64];
+        memset(data, 'a' + i, sizeof data);
+        CHECK_EQ(pk_write_file_atomic(src, data, sizeof data), 0);
+        CHECK_EQ(vault_snapshot(root, "game.sav", src, 3, p, sizeof p, NULL), 0);
+    }
+    vault_entry_t e[10];
+    int n = vault_list(root, "game.sav", e, 10);
+    CHECK_EQ(n, 3);                                   /* retention */
+    uint8_t *b; size_t len;
+    CHECK_EQ(pk_read_file(e[0].path, &b, &len, 1024), 0);
+    CHECK_EQ(b[0], 'e');                              /* newest first despite equal timestamps */
+    free(b);
+    CHECK_EQ(strncmp(e[0].name, "000005-", 7), 0);
+    CHECK_EQ(strncmp(e[2].name, "000003-", 7), 0);
+    /* identical content -> newest snapshot reused, no new file */
+    CHECK_EQ(vault_snapshot(root, "game.sav", src, 3, p, sizeof p, NULL), 0);
+    CHECK_EQ(vault_list(root, "game.sav", e, 10), 3);
+    CHECK_STR(p, e[0].path);
+    /* damaged newest snapshot does not block a new backup */
+    uint8_t junk[64];
+    memset(junk, 'e', sizeof junk);
+    junk[10] = 'X';
+    FILE *f = fopen(e[0].path, "r+b");
+    fwrite(junk, 1, sizeof junk, f);
+    fclose(f);
+    CHECK_EQ(vault_snapshot(root, "game.sav", src, 10, p, sizeof p, NULL), 0);
+    n = vault_list(root, "game.sav", e, 10);
+    CHECK_EQ(n, 4);
+    CHECK_EQ(strncmp(e[0].name, "000006-", 7), 0);
+    /* restore to a side file never overwrites */
+    char w[700];
+    CHECK_EQ(vault_restore(e[0].path, src, 0, w, sizeof w), 0);
+    CHECK(strstr(w, ".restored-") != NULL);
+}
+
 int main(void) {
     RUN(t_hashes);
+    RUN(t_vault);
     RUN(t_files);
     return t_report("test_util");
 }

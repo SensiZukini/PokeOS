@@ -145,8 +145,13 @@ int main(void) {
     app_shutdown(&app); plat_quit();
     CHECK_EQ(save_box_count(), 2);
 
-    /* 6. every screen renders without crashing */
-    run("down down a down a b b right a b down a right right b b down a down down down a down down down b b");
+    /* 6. restore the newest backup (taken just before the withdraw) */
+    run("down down down a down down down down a a a a");
+    app_shutdown(&app); plat_quit();
+    CHECK_EQ(save_box_count(), 1);
+
+    /* 7. every screen renders without crashing */
+    run("down down a down a b b right a b down a right right b b down a down down down a down down down down a a b b b b");
     CHECK(!app.dlg_open);
     app_shutdown(&app); plat_quit();
     return t_report("test_ui");

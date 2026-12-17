@@ -15,7 +15,7 @@
 
 enum {
     SCR_HOME, SCR_WORLDS, SCR_GAMEINFO, SCR_PICO, SCR_SUMMARY, SCR_DEX, SCR_DEXENTRY,
-    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_COUNT
+    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_VAULT, SCR_COUNT
 };
 
 /* A Pokémon prepared for display (from a save slot or a HOME record). */
@@ -96,6 +96,8 @@ void trainer_enter(app_t *a); void trainer_key(app_t *a, int k); void trainer_dr
 void settings_enter(app_t *a); void settings_key(app_t *a, int k); void settings_draw(app_t *a);
 void settings_dialog_result(app_t *a, int action, bool ok);
 void about_key(app_t *a, int k); void about_draw(app_t *a);
+void vault_enter(app_t *a); void vault_key(app_t *a, int k); void vault_draw(app_t *a);
+void vault_dialog_result(app_t *a, int action, bool ok);
 
 /* Launch helpers (launch.c) */
 void launch_game(app_t *a, int lib_index);
@@ -110,6 +112,6 @@ const char *ui_ability_name(const app_t *a, int ability);
 const char *ui_nature_name(const app_t *a, int nature);
 
 /* Dialog action ids */
-enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES };
+enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES, DLG_RESTORE };
 
 #endif

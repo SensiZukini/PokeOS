@@ -9,4 +9,5 @@
 | B-005 | Box names / summary for Japanese-language saves untested | open |
 | B-006 | Clock is hidden unless the system time looks set (year ≥ 2024) | by design |
 | B-007 | Emulator save states can reintroduce a transferred Pokémon (duplication) if loaded after a transfer | documented in confirmation dialog |
+| B-009 | (fixed) backups named by wall-clock time could sort wrongly within one second or after a clock reset, letting retention delete the newest backups; now sequence-numbered | fixed |
 | B-008 | `-Wformat-truncation` warnings in a few snprintf calls (messages truncated, no overflow) | cosmetic |

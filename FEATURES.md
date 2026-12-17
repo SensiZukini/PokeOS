@@ -11,10 +11,11 @@
 | Pokédex | National #001–386, caught/seen merged from all readable Gen III saves and HOME, entry with types, base stats, abilities, growth, egg groups, gender ratio, catch rate |
 | Trainer | Card per Gen III save: name, ID, play time, dex counts, PC count, party |
 | Settings | 9 original themes, Save writes (off by default, confirmation), Japanese names, spoiler-free Pokédex, export diagnostics, About/licenses |
+| Save backups | Per-game list of automatic backups (sequence-numbered, newest 30 kept); restore validates the backup, backs up the current save first, replaces atomically and verifies |
 | Recovery | Interrupted transfers completed or rolled back at next PICO HOME open |
 | pokecore-cli | identify, inspect, deposit, withdraw, recover, home-list, vault-list, demo |
 
 ## Not in the UI (candidates; see ROADMAP.md)
 LiveLink, PokéStudio desktop app, Gen I/II save adapters, fully Japanese UI chrome (menus are English; Pokémon data names can be Japanese),
-sprite/art import, Vault browser/restore UI (CLI only), theme editor,
+sprite/art import, theme editor,
 regional fan games, battle/trade features, cloud sync.

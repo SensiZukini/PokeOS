@@ -1,6 +1,7 @@
 #include "core/vault.h"
 
 #include <dirent.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +23,7 @@ void vault_label(const char *in, char *out, size_t outlen) {
 
 static int cmp_entry(const void *a, const void *b) {
     const vault_entry_t *x = a, *y = b;
-    return strcmp(y->name, x->name); /* names start with timestamp: newest first */
+    return strcmp(y->name, x->name); /* names start with a zero-padded sequence: newest first */
 }
 
 int vault_list(const char *root, const char *label, vault_entry_t *out, int max) {
@@ -64,16 +65,36 @@ int vault_snapshot(const char *root, const char *label, const char *src, int kee
     vault_label(label, lab, sizeof lab);
     snprintf(dir, sizeof dir, "%s/vault/%s", root, lab);
     if (pk_mkdirs(dir) != 0) { free(buf); return -1; }
-    time_t t = time(NULL);
-    struct tm tm;
-    localtime_r(&t, &tm);
-    snprintf(path, sizeof path, "%s/%04d%02d%02d-%02d%02d%02d-%.8s.sav", dir, tm.tm_year + 1900, tm.tm_mon + 1,
-             tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, hex);
+    /* Name: <seq>-<YYYYmmdd-HHMMSS>-<sha8>.sav. The sequence number, not the
+     * wall clock, orders snapshots: the device clock may be unset or reset. */
+    vault_entry_t newest;
+    unsigned long seq = 1;
     int r = 0;
-    if (!pk_file_exists(path)) r = pk_write_file_atomic(path, buf, len);
+    char suffix[16];
+    snprintf(suffix, sizeof suffix, "-%.8s.sav", hex);
+    bool reuse = false;
+    if (vault_list(root, label, &newest, 1) == 1) {
+        seq = strtoul(newest.name, NULL, 10) + 1;
+        size_t nl = strlen(newest.name), sl = strlen(suffix);
+        /* newest snapshot already holds these bytes (verified below): reuse it */
+        reuse = nl > sl && strcmp(newest.name + nl - sl, suffix) == 0 && newest.size == (long long)len;
+    }
+    uint8_t chk[20];
+    if (reuse) {
+        snprintf(path, sizeof path, "%s", newest.path);
+        /* a damaged old snapshot must not block new backups */
+        if (pk_file_sha1(path, chk) != 0 || memcmp(chk, sha, 20) != 0) reuse = false;
+    }
+    if (!reuse) {
+        time_t t = time(NULL);
+        struct tm tm;
+        localtime_r(&t, &tm);
+        snprintf(path, sizeof path, "%s/%06lu-%04d%02d%02d-%02d%02d%02d%s", dir, seq % 1000000, tm.tm_year + 1900,
+                 tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, suffix);
+        if (!pk_file_exists(path)) r = pk_write_file_atomic(path, buf, len);
+    }
     free(buf);
     if (r != 0) return -1;
-    uint8_t chk[20];
     if (pk_file_sha1(path, chk) != 0 || memcmp(chk, sha, 20) != 0) return -1;
     if (sha1_out) memcpy(sha1_out, sha, 20);
     if (out_path) snprintf(out_path, out_len, "%s", path);

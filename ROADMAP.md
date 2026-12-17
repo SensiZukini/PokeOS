@@ -19,4 +19,3 @@
 3. Real-save verification with the user's own saves (never committed): read-only inspect first, then transfers on copies.
 4. Japanese font (Droid Sans Fallback subset) so JP names/titles can be displayed; then enable JP writes after text verification.
 5. Gen II then Gen I save adapters (read-only first).
-6. Vault restore UI.

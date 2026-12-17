@@ -24,6 +24,7 @@ run "down down a down down down shot:20-pokedex-japanese"
 run "down down down a down down a b"
 # Full deposit then withdraw on the synthetic saves (writes enabled first).
 run "down down down a down a a b up up right a y x shot:16-deposit-confirm a shot:17-deposit-done y y y shot:18-home-after-deposit"
+run "down down down a down down down down a shot:21-save-backups a shot:22-backup-list a shot:23-restore-confirm"
 # The firmware PNG writer stores uncompressed deflate blocks (no zlib on
 # device); recompress for the repository when Pillow is available.
 python3 -I -c 'import sys,glob

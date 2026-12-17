@@ -9,9 +9,11 @@ shows *Storage problem*; nothing is deleted. Files to send for help:
 
 ## Restoring a save backup
 Every transfer first copies the save to
-`/mnt/PokeOS/vault/<game id>/<YYYYmmdd-HHMMSS>-<sha8>.sav` (newest 30 kept).
-Restore by copying a snapshot over the game's `.sav` with the game closed,
-or on a PC: `pokecore-cli vault-list /mnt/PokeOS <label>`.
+`/mnt/PokeOS/vault/<save file name>/<seq>-<YYYYmmdd-HHMMSS>-<sha8>.sav`
+(newest 30 kept; ordering uses the sequence number because the device clock
+may be unset). Restore on the device with **Settings › Save backups**, or on
+a PC copy a snapshot over the game's `.sav` with the game closed
+(`pokecore-cli vault-list /mnt/PokeOS <save file name>` lists them).
 Note: emulator *save states* are separate from `.sav`; loading an older
 save state and then saving in-game can undo a transfer.
 

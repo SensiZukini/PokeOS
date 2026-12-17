@@ -17,7 +17,7 @@ CORE_SRC = src/core/util.c src/core/gen3.c src/core/gen3_synth.c src/core/rom.c 
 UI_SRC   = src/ui/fb.c src/ui/font.c src/ui/theme.c src/ui/widgets.c src/data/font_data.c
 APP_SRC  = src/app/app.c src/app/screen_home.c src/app/screen_worlds.c src/app/screen_pico.c \
            src/app/screen_summary.c src/app/screen_dex.c src/app/screen_trainer.c \
-           src/app/screen_settings.c src/app/launch.c
+           src/app/screen_settings.c src/app/screen_vault.c src/app/launch.c
 
 HOST_BUILD = build/host
 ARM_BUILD  = build/arm
