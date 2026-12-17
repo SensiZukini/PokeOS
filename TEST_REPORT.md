@@ -49,7 +49,8 @@ the device.
 | PokéOS (`firmware/build.sh pokeos`, commit ad46a9a + build fixes; Gen II, no Gen I) | built, exit 0 (superseded) | 472,907,776 B | `6edf87ae9623e1c272b7676d392adb5626e9c4d17c43e86485c7fc7feefeac87` |
 | PokéOS (`firmware/build.sh pokeos`, commit 792e357: Gen I + Gen II read-only) | built, exit 0 (superseded) | 472,907,776 B | `39fba242153ed19f2e64a4228d8f735e605adf6ad58ba39b9104097d81966bee` |
 | PokéOS (`firmware/build.sh pokeos`, commit 286ec7a: + duplicate-guard fix, sps-extract) | built, exit 0 (superseded); binary in image = target build, `--version` OK under qemu-arm | 472,907,776 B | `79a0b9997c3ea31570ef0028533014616dd13a344210b8311f38273fe526554c` |
-| PokéOS (`firmware/build.sh pokeos`, commit 9d1888c: + Gen I stale box-checksum fix B-016) | built, exit 0; binary in image = target build, `--version` OK under qemu-arm | 472,907,776 B | `a5480cf02376838a1042aae1920a90293ed1b22b101cbd17935524b2c5516bad` |
+| PokéOS (`firmware/build.sh pokeos`, commit 9d1888c: + Gen I stale box-checksum fix B-016) | built, exit 0 (superseded); binary in image = target build, `--version` OK under qemu-arm | 472,907,776 B | `a5480cf02376838a1042aae1920a90293ed1b22b101cbd17935524b2c5516bad` |
+| PokéOS (`firmware/build.sh pokeos`, commit 36dfe8a: Gen I/II transfers, Time Capsule conversion, RTC-footer saves) | built, exit 0; `/usr/bin/pokeos` from the image's rootfs identical to buildroot's target copy, contains the new code, `--version` OK under qemu-arm; packaged as `.img.xz` (148,608,496 B, sha256 `2189abbc56145f69228f811e463dca3f06e46d968203ba640359101a6cb2609f`) | 472,907,776 B | `e48c7b5864bea7d1b753378d184c0b61aab0c183ce6f6ab6ed5f117d44295ab2` |
 
 Images are not bit-reproducible (filesystem timestamps differ per build);
 compare the `pokeos` binary instead.
