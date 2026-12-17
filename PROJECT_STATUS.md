@@ -18,7 +18,7 @@ there unless the owner asks.
 | PokéUI launcher (all screens, EN + JP names, backups/restore, transfers for all three generations) | implemented, host + headless tested | test_ui, docs/screenshots |
 | ARM build (FunKey SDK) | builds; core tests pass under qemu-arm | `make arm`, `make arm-test` |
 | Upstream baseline image | **built** (451 MiB, sha256 in TEST_REPORT §5) | `make image` exit 0 |
-| PokéOS image | **built** with `firmware/build.sh pokeos` from commit 36dfe8a (Gen I/II/III transfers, Time Capsule conversion); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
+| PokéOS image | **built** with `firmware/build.sh pokeos` from commit fea118d (Gen I/II/III transfers, Time Capsule conversion, GB/GBA emulator cores); binary verified inside rootfs and run under qemu-arm | TEST_REPORT §5 |
 | Real RG Nano | owner booted image 36dfe8a: PokéOS UI works, games did not launch (B-021, missing emulator cores — fixed, re-test pending) | TEST_REPORT §7 |
 | Real saves | host only, owner-supplied, not in git: English Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, Emerald, FireRed, LeafGreen all read; all boxed Pokémon round-tripped through HOME byte-identically; Red ↔ Gold/Silver/Crystal/Blue/Yellow cross transfers OK (B-016–B-019 fixed). Non-English not yet | TEST_REPORT §6 |
 
