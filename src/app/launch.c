@@ -8,6 +8,7 @@
 #include "core/journal.h"
 #include "core/util.h"
 #include "data/gen2_data.h"
+#include "data/dex_data.h"
 #include "data/gen3_data.h"
 
 void launch_game(app_t *a, int idx) {
@@ -109,6 +110,8 @@ static const char *pick(const char *en, const char *ja, bool use_ja) {
 }
 
 const char *ui_species_name(const app_t *a, int n) {
+    if (n > PK_NATIONAL_MAX && n <= DEX_MAX)
+        return pick(dex_name_en[n - DEX_EXT_FIRST], dex_name_ja[n - DEX_EXT_FIRST], a->cfg.japanese_names);
     if (n < 1 || n > PK_NATIONAL_MAX) return "?";
     return pick(pk_species_name_en[n], pk_species_name_ja[n], a->cfg.japanese_names);
 }

@@ -73,7 +73,7 @@ void ui_panel(ui_t *ui, int x, int y, int w, int h) {
 
 int ui_type_badge(ui_t *ui, int x, int y, int type, bool small) {
     extern const char *const gen3_type_name_en[];
-    const char *n = (type >= 0 && type < 18) ? gen3_type_name_en[type] : "???";
+    const char *n = (type >= 0 && type < 18) ? gen3_type_name_en[type] : type == 18 ? "Fairy" : "???";
     char up[16];
     snprintf(up, sizeof up, "%s", n);
     for (char *c = up; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);

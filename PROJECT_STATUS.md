@@ -49,7 +49,9 @@ Status markers are updated as each lands; anything not marked done is not done.
    PokeAPI/sprites by tools/fetch_sprites.py (git-ignored assets/sprites/, installed as
    /usr/share/pokeos/sprites.pak; SD-card PokeOS/sprites.pak overrides). Loader with
    bounds-checked entries and fallbacks in src/core/sprites.c (test_sprites 147, test_ui
-   flow 15); Buddy plays the Emerald idle animation. Earlier ROM extraction — done then removed (src/core/sprites.c; test_sprites + test_ui flow 15 on a
+   flow 15); Buddy plays the Emerald idle animation. Earlier ROM extraction — done then removed.
+   National Pokédex #1-1025 (D-029): src/data/dex_data.c from PokeAPI (tools/gen_dex_data.py),
+   Fairy type, sprites for all 1025 in the pack; progress/Living Dex stay #1-386 (src/core/sprites.c; test_sprites + test_ui flow 15 on a
    synthetic ROM layout; scanner verified on locally built pret Emerald, FireRed and Ruby
    (retail SHA-1s), table addresses equal to the .sym files, 411/411 species decoded;
    ROMs stay outside the repo. Device timing of the one-time cache build untested.)

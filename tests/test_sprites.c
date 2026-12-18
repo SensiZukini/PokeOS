@@ -72,7 +72,8 @@ static void t_fallbacks(void) {
     CHECK(!spk_get(&p, 7, SPK_FRONT, 0, false, -1, &im));
     CHECK(!spk_get(&p, 7, SPK_ANIM, 0, false, 0, &im));
     CHECK(!spk_get(&p, 0, SPK_FRONT, 0, false, -1, &im));
-    CHECK(!spk_get(&p, 387, SPK_ICON, 0, false, -1, &im));
+    CHECK(!spk_get(&p, 387, SPK_ICON, 0, false, -1, &im));     /* valid number, not in this pack */
+    CHECK(!spk_get(&p, 1026, SPK_ICON, 0, false, -1, &im));
     CHECK(!spk_get(&p, -5, SPK_ICON, 0, false, -1, &im));
     CHECK(!spk_get(NULL, 1, SPK_ICON, 0, false, -1, &im));
     spk_free(&p);
@@ -123,7 +124,7 @@ static void t_corrupt(void) {
     wr32(b + SPK_HEADER + 0 * SPK_ENTRY + 12, 0x7FFFFFFF);   /* pixels past the end */
     b[SPK_HEADER + 1 * SPK_ENTRY + 8] = 0;                   /* zero width */
     wr16(b + SPK_HEADER + 2 * SPK_ENTRY + 10, 0xFFFF);       /* palette out of range */
-    wr16(b + SPK_HEADER + 3 * SPK_ENTRY, 999);               /* species out of range */
+    wr16(b + SPK_HEADER + 3 * SPK_ENTRY, 1026);              /* species out of range */
     b[SPK_HEADER + 4 * SPK_ENTRY + 5] = 9;                   /* frame >= nframes */
     CHECK_EQ(spk_parse(&p, b, len, err, sizeof err), 0);
     CHECK_EQ(p.dropped, 5);

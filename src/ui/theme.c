@@ -32,10 +32,11 @@ const theme_t *theme_get(int i) {
 
 /* Original PokéOS type palette (Gen III order: NORMAL FIGHTING FLYING POISON
  * GROUND ROCK BUG GHOST STEEL ??? FIRE WATER GRASS ELECTRIC PSYCHIC ICE
- * DRAGON DARK). */
-static const uint16_t k_types[18] = {
+ * DRAGON DARK), plus FAIRY (18) for the National Pokédex. */
+static const uint16_t k_types[19] = {
     C(168, 168, 120), C(192, 48, 40), C(168, 144, 240), C(160, 64, 160), C(224, 192, 104), C(184, 160, 56),
     C(168, 184, 32), C(112, 88, 152), C(184, 184, 208), C(104, 160, 144), C(240, 128, 48), C(104, 144, 240),
     C(120, 200, 80), C(248, 208, 48), C(248, 88, 136), C(152, 216, 216), C(112, 56, 248), C(112, 88, 72),
+    C(238, 153, 172),
 };
-uint16_t type_color(int t) { return (t >= 0 && t < 18) ? k_types[t] : C(128, 128, 128); }
+uint16_t type_color(int t) { return (t >= 0 && t < 19) ? k_types[t] : C(128, 128, 128); }

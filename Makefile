@@ -13,7 +13,7 @@ INC  = -Isrc
 
 CORE_SRC = src/core/util.c src/core/gen3.c src/core/gen3_synth.c src/core/gen2.c src/core/gen2_synth.c src/core/gen1.c src/core/gen1_synth.c src/core/convert.c src/core/journal.c src/core/inspect.c src/core/sprites.c src/core/sprites_synth.c src/core/events.c src/core/trade.c src/core/buddy.c src/core/sharkport.c src/core/rom.c \
            src/core/home.c src/core/txn.c src/core/vault.c src/core/library.c \
-           src/core/config.c src/data/gen3_data.c src/data/gen2_data.c src/data/gen1_data.c
+           src/core/config.c src/data/gen3_data.c src/data/dex_data.c src/data/gen2_data.c src/data/gen1_data.c
 UI_SRC   = src/ui/fb.c src/ui/font.c src/ui/theme.c src/ui/widgets.c src/data/font_data.c
 APP_SRC  = src/app/app.c src/app/screen_home.c src/app/screen_journal.c src/app/screen_events.c src/app/screen_buddy.c src/app/screen_worlds.c src/app/screen_pico.c \
            src/app/screen_summary.c src/app/screen_dex.c src/app/screen_trainer.c \
@@ -111,6 +111,7 @@ data:
 	python3 tools/gen_gen3_data.py $(POKEEMERALD) $(POKEAPI) src/data/gen3_data.c manifests/gen3_data_provenance.json
 	python3 tools/gen_gen2_data.py $(POKECRYSTAL) $(POKEAPI) src/data/gen2_data.c
 	python3 tools/gen_gen1_data.py $(POKERED) src/data/gen1_data.c
+	python3 tools/gen_dex_data.py $(POKEAPI) src/data/dex_data.c
 
 clean:
 	rm -rf build

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/app.h"
+#include "data/dex_data.h"
 #include "data/gen3_data.h"
 
 enum { H_CONTINUE, H_WORLDS, H_PICO, H_DEX, H_TRAINER, H_SETTINGS, H_JOURNAL, H_COUNT, H_BUDDY = H_COUNT };
@@ -146,7 +147,7 @@ void home_draw(app_t *a) {
     snprintf(subs[1], 48, "%d game%s", ng, ng == 1 ? "" : "s");
     if (a->home_ok) snprintf(subs[2], 48, "%d stored", home_count(&a->home));
     else snprintf(subs[2], 48, "Storage");
-    snprintf(subs[3], 48, "National #%d", PK_NATIONAL_MAX);
+    snprintf(subs[3], 48, "National #%d", DEX_MAX);
     snprintf(subs[4], 48, "Cards & saves");
     snprintf(subs[5], 48, "%s", theme_get(a->cfg.theme)->name);
     snprintf(subs[6], 48, "Your sessions");

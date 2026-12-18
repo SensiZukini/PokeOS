@@ -5,13 +5,15 @@
 #include <string.h>
 
 #include "app/app.h"
+#include "data/dex_data.h"
 #include "data/gen3_data.h"
 
-static uint8_t state[PK_NATIONAL_MAX + 1];   /* 0 unknown, 1 seen, 2 caught */
+/* Game progress exists only for #1-386 (Gen I-III); later entries stay 0. */
+static uint8_t state[DEX_MAX + 1];   /* 0 unknown, 1 seen, 2 caught */
 static int n_seen, n_caught, n_sources;
 /* Living Dex: Pokémon actually stored (party, PC boxes, PICO HOME). */
-static uint16_t live[PK_NATIONAL_MAX + 1];
-static char live_where[PK_NATIONAL_MAX + 1][40];
+static uint16_t live[DEX_MAX + 1];
+static char live_where[DEX_MAX + 1][40];
 static int n_live;
 static bool living_mode;
 
@@ -58,6 +60,12 @@ static void live_gen1(const gen1_save_t *sv, const char *title) {
         for (int s = 0; s < sv->boxes[b].count; s++) add_live(sv->boxes[b].mons[s].species, title, pl);
     }
 }
+typedef struct {
+    int types[2], base[6], gender, catch_rate, growth, egg[2], generation;
+    char ab[96];
+    bool game;                     /* exists in Gen I-III games */
+} dexv_t;
+static void dex_view(app_t *a, int n, dexv_t *v);
 static ui_list_t list;
 #define DROW 24
 
@@ -146,11 +154,40 @@ void dex_enter(app_t *a) {
         if (state[n] == 2) n_caught++;
         if (live[n]) n_live++;
     }
-    ui_list_set(&list, PK_NATIONAL_MAX, (CONTENT_H - 22) / DROW);
+    ui_list_set(&list, DEX_MAX, (CONTENT_H - 22) / DROW);
 }
 
 int dex_stored(int n) { return n >= 1 && n <= PK_NATIONAL_MAX ? live[n] : 0; }
 int dex_living_total(void) { return n_live; }
+int list_count_dex(void) { return list.count; }
+
+/* What the Pokédex shows for a species: Gen III data for #1-386 (what the
+ * games use), PokeAPI data for later species. */
+static void dex_view(app_t *a, int n, dexv_t *v) {
+    memset(v, 0, sizeof *v);
+    if (n <= PK_NATIONAL_MAX) {
+        const gen3_species_info_t *si = &gen3_species[gen3_national_to_internal[n]];
+        v->game = true;
+        v->types[0] = si->types[0]; v->types[1] = si->types[1];
+        for (int i = 0; i < 6; i++) v->base[i] = si->base[i];
+        if (si->abilities[1] && si->abilities[1] != si->abilities[0])
+            snprintf(v->ab, sizeof v->ab, "%s / %s", ui_ability_name(a, si->abilities[0]), ui_ability_name(a, si->abilities[1]));
+        else snprintf(v->ab, sizeof v->ab, "%s", ui_ability_name(a, si->abilities[0]));
+        v->gender = si->gender_ratio; v->catch_rate = si->catch_rate; v->growth = si->growth_rate;
+        v->egg[0] = si->egg_groups[0]; v->egg[1] = si->egg_groups[1];
+        return;
+    }
+    const dex_ext_info_t *x = &dex_ext[n - DEX_EXT_FIRST];
+    const char *const *an = a->cfg.japanese_names ? dex_ability_ja : dex_ability_en;
+    v->types[0] = x->types[0]; v->types[1] = x->types[1];
+    for (int i = 0; i < 6; i++) v->base[i] = x->base[i];
+    int a0 = x->abilities[0], a1 = x->abilities[1];
+    if (a1 && a1 != a0) snprintf(v->ab, sizeof v->ab, "%s / %s", an[a0], an[a1]);
+    else snprintf(v->ab, sizeof v->ab, "%s", an[a0]);
+    v->gender = x->gender_ratio; v->catch_rate = x->catch_rate; v->growth = x->growth_rate;
+    v->egg[0] = x->egg_groups[0]; v->egg[1] = x->egg_groups[1];
+    v->generation = x->generation;
+}
 
 static bool hidden(app_t *a, int n) { return a->cfg.spoiler_free && state[n] == 0; }
 
@@ -192,7 +229,7 @@ void dex_draw(app_t *a) {
     fb_fill(ui->fb, 0, CONTENT_Y, FB_W, 20, t->panel_alt);
     if (n_sources && living_mode) snprintf(l, sizeof l, "Living Dex · %d of %d stored", n_live, PK_NATIONAL_MAX);
     else if (n_sources) snprintf(l, sizeof l, "Seen %d · Caught %d · Living %d", n_seen, n_caught, n_live);
-    else snprintf(l, sizeof l, "National Pokédex · %d species", PK_NATIONAL_MAX);
+    else snprintf(l, sizeof l, "National Pokédex · %d species", DEX_MAX);
     font_draw_fit(ui->fb, &font_small, 8, CONTENT_Y + 4, FB_W - 16, l, t->text);
     int y0 = CONTENT_Y + 22;
     for (int i = 0; i < list.visible && list.top + i < list.count; i++) {
@@ -200,8 +237,9 @@ void dex_draw(app_t *a) {
         bool f = list.top + i == list.sel;
         fb_round(ui->fb, 4, y + 1, FB_W - 16, DROW - 2, 4, f ? t->focus : t->panel);
         uint16_t fg = f ? t->text_on_accent : t->text;
-        int sp = gen3_national_to_internal[n];
-        int t1 = gen3_species[sp].types[0], t2 = gen3_species[sp].types[1];
+        dexv_t v;
+        dex_view(a, n, &v);
+        int t1 = v.types[0], t2 = v.types[1];
         bool hid = hidden(a, n);
         snprintf(l, sizeof l, "%03d", n);
         font_draw(ui->fb, &font_small, 10, y + 6, l, f ? t->text_on_accent : t->text_dim);
@@ -221,7 +259,9 @@ void dex_draw(app_t *a) {
             }
             font_draw_fit(ui->fb, &font_body, 62, y + 4, 110, ui_species_name(a, n), fg);
         }
-        if (living_mode) {
+        if (living_mode && n > PK_NATIONAL_MAX) {
+            /* not obtainable in Game Boy / GBA games: no Living Dex marker */
+        } else if (living_mode) {
             if (live[n] > 1) {
                 snprintf(l, sizeof l, "x%d", live[n]);
                 font_draw_right(ui->fb, &font_small, FB_W - 34, y + 6, l, f ? t->text_on_accent : t->text_dim);
@@ -242,9 +282,9 @@ void dex_draw(app_t *a) {
 void dexentry_key(app_t *a, int k) {
     if (k == KEY_B || k == KEY_MENU) { app_pop(a); return; }
     int n = a->dex_selected;
-    for (int tries = 0; tries < PK_NATIONAL_MAX; tries++) {
-        if (k == KEY_RIGHT || k == KEY_DOWN) n = n % PK_NATIONAL_MAX + 1;
-        else if (k == KEY_LEFT || k == KEY_UP) n = n == 1 ? PK_NATIONAL_MAX : n - 1;
+    for (int tries = 0; tries < DEX_MAX; tries++) {
+        if (k == KEY_RIGHT || k == KEY_DOWN) n = n % DEX_MAX + 1;
+        else if (k == KEY_LEFT || k == KEY_UP) n = n == 1 ? DEX_MAX : n - 1;
         else return;
         if (!hidden(a, n)) break;
     }
@@ -260,7 +300,8 @@ void dexentry_draw(app_t *a) {
     ui_t *ui = &a->ui;
     const theme_t *t = ui->th;
     int n = a->dex_selected;
-    const gen3_species_info_t *si = &gen3_species[gen3_national_to_internal[n]];
+    dexv_t vv, *si = &vv;
+    dex_view(a, n, si);
     char l[128];
     ui_background(ui);
     snprintf(l, sizeof l, "#%03d %s", n, ui_species_name(a, n));
@@ -271,12 +312,14 @@ void dexentry_draw(app_t *a) {
     int bx = 64;
     bx += ui_type_badge(ui, bx, y + 6, si->types[0], false) + 4;
     if (si->types[1] != si->types[0]) ui_type_badge(ui, bx, y + 6, si->types[1], false);
-    const char *st = state[n] == 2 ? "Caught" : state[n] == 1 ? "Seen" : n_sources ? "Not seen yet" : "";
+    char gl[48];
+    snprintf(gl, sizeof gl, "Gen %d · not in GB/GBA games", si->generation);
+    const char *st = !si->game ? gl : state[n] == 2 ? "Caught" : state[n] == 1 ? "Seen" : n_sources ? "Not seen yet" : "";
     font_draw(ui->fb, &font_small, 64, y + 26, st, state[n] == 2 ? t->good : t->text_dim);
-    if (si->gender_ratio == GEN3_GENDERLESS) snprintf(l, sizeof l, "Genderless");
-    else if (si->gender_ratio == GEN3_GENDER_MALE_ONLY) snprintf(l, sizeof l, "♂ only");
-    else if (si->gender_ratio == GEN3_GENDER_FEMALE_ONLY) snprintf(l, sizeof l, "♀ only");
-    else snprintf(l, sizeof l, "♀ %d%%", (si->gender_ratio * 100 + 128) / 256);
+    if (si->gender == GEN3_GENDERLESS) snprintf(l, sizeof l, "Genderless");
+    else if (si->gender == GEN3_GENDER_MALE_ONLY) snprintf(l, sizeof l, "♂ only");
+    else if (si->gender == GEN3_GENDER_FEMALE_ONLY) snprintf(l, sizeof l, "♀ only");
+    else snprintf(l, sizeof l, "♀ %d%%", (si->gender * 100 + 128) / 256);
     font_draw(ui->fb, &font_small, 64, y + 38, l, t->text_dim);
     snprintf(l, sizeof l, "Catch %d", si->catch_rate);
     font_draw_right(ui->fb, &font_small, FB_W - 14, y + 38, l, t->text_dim);
@@ -298,22 +341,20 @@ void dexentry_draw(app_t *a) {
 
     y += 78;
     ui_panel(ui, 6, y, FB_W - 12, FB_H - FOOTER_H - y - 4);
-    if (si->abilities[1] && si->abilities[1] != si->abilities[0])
-        snprintf(l, sizeof l, "%s / %s", ui_ability_name(a, si->abilities[0]), ui_ability_name(a, si->abilities[1]));
-    else snprintf(l, sizeof l, "%s", ui_ability_name(a, si->abilities[0]));
+    snprintf(l, sizeof l, "%s", si->ab);
     int r0 = n_sources ? 2 : 4, rs = n_sources ? 11 : 13;
     font_draw(ui->fb, &font_small, 12, y + r0, "Ability", t->text_dim);
     font_draw_fit(ui->fb, &font_small, 70, y + r0, FB_W - 84, l, t->text);
     font_draw(ui->fb, &font_small, 12, y + r0 + rs, "Growth", t->text_dim);
-    font_draw(ui->fb, &font_small, 70, y + r0 + rs, si->growth_rate < 6 ? growth[si->growth_rate] : "?", t->text);
+    font_draw(ui->fb, &font_small, 70, y + r0 + rs, si->growth < 6 ? growth[si->growth] : "?", t->text);
     snprintf(l, sizeof l, "Total %d", total);
     font_draw_right(ui->fb, &font_small, FB_W - 14, y + r0 + rs, l, t->text_dim);
-    if (si->egg_groups[1] != si->egg_groups[0] && si->egg_groups[1] < 16)
-        snprintf(l, sizeof l, "%s / %s", egg[si->egg_groups[0] % 16], egg[si->egg_groups[1]]);
-    else snprintf(l, sizeof l, "%s", egg[si->egg_groups[0] % 16]);
+    if (si->egg[1] != si->egg[0] && si->egg[1] < 16)
+        snprintf(l, sizeof l, "%s / %s", egg[si->egg[0] % 16], egg[si->egg[1]]);
+    else snprintf(l, sizeof l, "%s", egg[si->egg[0] % 16]);
     font_draw(ui->fb, &font_small, 12, y + r0 + 2 * rs, "Eggs", t->text_dim);
     font_draw_fit(ui->fb, &font_small, 70, y + r0 + 2 * rs, FB_W - 84, l, t->text);
-    if (n_sources) {
+    if (n_sources && si->game) {
         font_draw(ui->fb, &font_small, 12, y + r0 + 3 * rs, "Stored", t->text_dim);
         if (live[n] > 1) snprintf(l, sizeof l, "%s (+%d)", live_where[n], live[n] - 1);
         else if (live[n]) snprintf(l, sizeof l, "%s", live_where[n]);

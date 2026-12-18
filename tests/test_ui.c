@@ -10,6 +10,7 @@
 #include "core/gen2_synth.h"
 #include "core/gen3_synth.h"
 #include "core/sprites_synth.h"
+#include "data/dex_data.h"
 #include "core/events.h"
 #include "core/trade.h"
 #include "core/config.h"
@@ -173,6 +174,12 @@ static void t_fonts(void) {
     int missing = 0;
     for (int fi = 0; fi < 3; fi++) {
         for (int n = 1; n <= PK_NATIONAL_MAX; n++) missing += !all_glyphs(fonts[fi], pk_species_name_ja[n]) + !all_glyphs(fonts[fi], pk_species_name_en[n]);
+        for (int i = 0; i < DEX_EXT_COUNT; i++) {
+            int m = !all_glyphs(fonts[fi], dex_name_ja[i]) + !all_glyphs(fonts[fi], dex_name_en[i]);
+            if (m) fprintf(stderr, "  missing glyph in #%d %s / %s\n", DEX_EXT_FIRST + i, dex_name_en[i], dex_name_ja[i]);
+            missing += m;
+        }
+        for (int i = 1; i < DEX_NUM_ABILITIES; i++) missing += !all_glyphs(fonts[fi], dex_ability_ja[i]) + !all_glyphs(fonts[fi], dex_ability_en[i]);
         for (int m = 1; m < GEN3_NUM_MOVES; m++) missing += !all_glyphs(fonts[fi], gen3_move_name_ja[m]) + !all_glyphs(fonts[fi], gen3_move_name_en[m]);
         for (int a = 1; a < GEN3_NUM_ABILITIES; a++) missing += !all_glyphs(fonts[fi], gen3_ability_name_ja[a]) + !all_glyphs(fonts[fi], gen3_ability_name_en[a]);
         for (int k = 0; k < 25; k++) missing += !all_glyphs(fonts[fi], gen3_natures[k].name_ja);
@@ -427,9 +434,29 @@ int main(void) {
         CHECK(app.sprites == NULL);
         CHECK(!ui_has_sprites());
         app_shutdown(&app); plat_quit();
-        pk = spk_synth_pack(386, 0, &len);
+        pk = spk_synth_pack(1025, 0, &len);           /* full National Pokédex */
         CHECK_EQ(pk_write_file_atomic(pp, pk, len), 0);
         free(pk);
+        run("down down a");
+        CHECK_EQ(list_count_dex(), 1025);
+        CHECK(ui_sprite_for(1025, false, 64, &spr));
+        CHECK(ui_sprite_for(906, true, 24, &spr));
+        CHECK_STR(ui_species_name(&app, 1025), "Pecharunt");
+        CHECK_STR(ui_species_name(&app, 387), "Turtwig");
+        CHECK_EQ(dex_stored(1025), 0);
+        for (int n = 387; n <= 1025; n += 97) {    /* entries for later species render */
+            app.dex_selected = n;
+            app_push(&app, SCR_DEXENTRY);
+            app_draw(&app);
+            app_key(&app, KEY_B);
+        }
+        app.dex_selected = 1025;
+        app_push(&app, SCR_DEXENTRY);
+        app_key(&app, KEY_RIGHT);                     /* wraps to #001 */
+        CHECK_EQ(app.dex_selected, 1);
+        app_key(&app, KEY_LEFT);
+        CHECK_EQ(app.dex_selected, 1025);
+        app_shutdown(&app); plat_quit();
     }
 
     /* 16. Event Pokémon: writes off → refused, save unchanged; on → Aurora Ticket unlocked */

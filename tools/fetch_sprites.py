@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Builds the PokéOS sprite pack from PokeAPI/sprites.
 
-Downloads only what PokéOS draws (Gen III, species #1-386):
+Downloads only what PokéOS draws.  Gen III sprites for species #1-386:
   versions/generation-iii/emerald/{n}.png            front, 64x64
   versions/generation-iii/emerald/shiny/{n}.png      shiny front
   versions/generation-iii/emerald/animated/{n}.png   APNG idle animation (Buddy)
   versions/generation-iii/icons/{n}.png              32x32 icon (lists, boxes)
 plus the Unown forms (201-a ... 201-z, 201-exclamation, 201-question).
+Pokédex-only species #387-1025:
+  {n}.png, shiny/{n}.png                             96x96 pixel sprites
+  versions/generation-vii/icons/{n}.png              icon, where it exists
 High-resolution artwork and other generations are never fetched.
 
 Output (git-ignored, see assets/sprites/README.md):
@@ -54,7 +57,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_COMMIT = "d7b009d97244ac1454f6ef44ed808ad5b9f8edab"   # PokeAPI/sprites master, 2026-12-18
 RAW = "https://raw.githubusercontent.com/PokeAPI/sprites/{commit}/sprites/pokemon/{path}"
 GEN3 = "versions/generation-iii/"
-NATIONAL_MAX = 386
+GEN3_MAX = 386          # species with Gen III (Emerald) sprites
+DEX_MAX = 1025          # National Pokédex
 UNOWN = 201
 UNOWN_FORMS = [chr(c) for c in range(ord("a"), ord("z") + 1)] + ["exclamation", "question"]
 KIND_FRONT, KIND_ICON, KIND_ANIM = 0, 1, 2
@@ -64,7 +68,7 @@ MAX_DIM = 96
 def wanted(anim_shiny):
     """(cache path, national, kind, form, shiny) for every file PokéOS uses."""
     out = []
-    names = [(n, 0, str(n)) for n in range(1, NATIONAL_MAX + 1)]
+    names = [(n, 0, str(n)) for n in range(1, GEN3_MAX + 1)]
     names += [(UNOWN, i + 1, "%d-%s" % (UNOWN, f)) for i, f in enumerate(UNOWN_FORMS)]
     for n, form, name in names:
         out.append((GEN3 + "emerald/%s.png" % name, n, KIND_FRONT, form, 0))
@@ -73,7 +77,19 @@ def wanted(anim_shiny):
         out.append((GEN3 + "emerald/animated/%s.png" % name, n, KIND_ANIM, form, 0))
         if anim_shiny:
             out.append((GEN3 + "emerald/animated/shiny/%s.png" % name, n, KIND_ANIM, form, 1))
+    # #387-1025 exist only in the Pokédex: PokeAPI's default 96x96 pixel
+    # sprites (Gen V style, <= 16 colours) and Gen VII icons where they exist
+    # (the loader shows the front picture scaled down otherwise).
+    for n in range(GEN3_MAX + 1, DEX_MAX + 1):
+        out.append(("%d.png" % n, n, KIND_FRONT, 0, 0))
+        out.append(("shiny/%d.png" % n, n, KIND_FRONT, 0, 1))
+        out.append(("versions/generation-vii/icons/%d.png" % n, n, KIND_ICON, 0, 0))
     return out
+
+
+def optional(rel):
+    """Files PokeAPI does not have for every species; absence is expected."""
+    return rel.startswith("versions/generation-vii/icons/")
 
 
 def fetch(url, dest, retries=4):
@@ -137,6 +153,12 @@ def nearest(pal, c, memo):
         memo[c] = 1 + min(range(len(pal)),
                           key=lambda i: sum((pal[i][k] - c[k]) ** 2 for k in range(3)))
     return memo[c]
+
+
+def pixels_of(im):
+    """Flat RGBA pixel list on any Pillow version (getdata goes in Pillow 14)."""
+    f = getattr(im, "get_flattened_data", None)
+    return list(f()) if f else list(im.getdata())
 
 
 def crop_frames(frames):
@@ -265,7 +287,7 @@ def main():
         if front.size != shiny.size:
             return None
         m = {}
-        for (r, g, b, a), (r2, g2, b2, a2) in zip(front.getdata(), shiny.getdata()):
+        for (r, g, b, a), (r2, g2, b2, a2) in zip(pixels_of(front), pixels_of(shiny)):
             if (a >= 128) != (a2 >= 128):
                 return None
             if a >= 128 and m.setdefault((r, g, b), (r2, g2, b2)) != (r2, g2, b2):
@@ -282,7 +304,8 @@ def main():
     for rel, n, kind, form, shiny in items:
         path = local(rel)
         if not os.path.exists(path) or status.get(rel) == "missing":
-            missing.append(rel)
+            if not optional(rel):
+                missing.append(rel)
             continue
         try:
             frames = frames_of(path)

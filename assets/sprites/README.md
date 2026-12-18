@@ -4,16 +4,18 @@ PokéOS draws Pokémon from one file, `pokeos-sprites.pak`, made by
 
     python3 tools/fetch_sprites.py        # needs Python 3.8+ and Pillow
 
-It downloads only the Gen III sprites PokéOS uses from
-[PokeAPI/sprites](https://github.com/PokeAPI/sprites) at a pinned commit
-(Emerald fronts, shiny fronts, Gen III icons, Emerald idle animations,
-Unown forms; species #1-386) and converts them to 16-colour 4bpp tiles.
+It downloads only the sprites PokéOS uses from
+[PokeAPI/sprites](https://github.com/PokeAPI/sprites) at a pinned commit and
+converts them to 16-colour 4bpp tiles: for #1-386 the Gen III set (Emerald
+fronts, shiny fronts, Gen III icons, Emerald idle animations for the Buddy,
+Unown forms); for the Pokédex-only species #387-1025 the default 96x96 pixel
+sprites, shiny sprites and Gen VII icons where they exist.
 High-resolution artwork and other generations are never fetched.
 
     assets/sprites/
       README.md                  this file (the only one in git)
       cache/<commit>/...         downloaded PNGs, same paths as upstream
-      pokeos-sprites.pak         the pack (about 3.7 MB; ~0.8 MB with --no-anim)
+      pokeos-sprites.pak         the pack (about 5.5 MB; --no-anim saves ~2.9 MB)
       manifest.txt               source commit, sha256, counts, missing files
 
 `firmware/build.sh pokeos` installs the pack as

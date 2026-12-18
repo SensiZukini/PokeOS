@@ -19,7 +19,7 @@
 #define SPK_MAGIC "PKSPAK1"
 #define SPK_HEADER 64
 #define SPK_ENTRY 16
-#define SPK_NATIONAL_MAX 386
+#define SPK_NATIONAL_MAX 1025
 #define SPK_MAX_DIM8 12            /* 96 px */
 #define SPK_MAX_FILE (32u << 20)
 
