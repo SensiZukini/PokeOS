@@ -13,11 +13,14 @@ real saves were checked by hand on the host (§6) and are never committed.
 | test_gen1 | 218 | pass | Gen I internal-index map (190 entries, each of #1–151 exactly once, round trip), Gen I base stats/types, box offsets and checksum placement, stat formula (max Mewtwo 415/318/358/406, Mew), party/box parsing, current-box precedence over its stale bank copy, uninitialised banks (empty boxes), stale per-box checksum still read (the game never checks it) and reported, box with an inconsistent species list isolated as damaged, main-checksum/party-inconsistency/blank/short rejection, 2000-iteration mutation fuzz |
 | test_gen3 | 864 | pass | data tables, EXP curves, PK3 decrypt/encrypt round-trip (48 PIDs/all substruct orders), shiny, tamper detection, stat formula, EN/JP text codec, E/FRLG/RS detection across 14 sector rotations, slot fallback on corruption, rejection of truncated/blank/both-corrupt saves, rebuild verification, mutation fuzzing |
 | test_legacy | 358 | pass | Gen I box remove/append (list shift, main + all-box + per-box checksums, current box vs bank, uninitialised banks refuse non-current boxes), Gen II box remove/append (bank + active copy, backup-loaded save refused), Time Capsule conversion both ways (item table incl. substitutions, Mail/egg/species/move refusals, Magnemite types), HOME deposit/withdraw Red ↔ Blue ↔ Gold ↔ Crystal, Gen III ↔ Gen I/II refused, duplicate guard, 11 power-loss points on Gen I deposit/withdraw |
+| test_journal | 72 | pass | save digests (Gen I/II/III), diff → journal events (play time, new/left Pokémon, evolutions, level-ups, badges, dex), journal file round trip, pending record, unchanged-save backup skip |
+| test_inspect | 36 | pass | Gen III / Gen II Hidden Power vs pret formulas, Emerald IV judge thresholds and best-stat words, Gen II shininess, Gen III shiny value |
+| test_sprites | 35 | pass | GBA LZ77 decoder (back-references, malformed input), table scan on a synthetic ROM layout (front vs back table, palettes, shiny palettes, icons), extraction, cache round trip, corrupt cache rejected, ROM without tables yields no cache |
 | test_home | 80 | pass | deposit/withdraw, preflight (empty, bad checksum, bad egg, duplicates), pre-existing identical copies can be deposited and returned while the save-state duplication trick stays refused, older records keep the strict duplicate rule, box rebuild from records, hint mismatch refusal, Gen III save with 16-byte RTC footer (131,088 B) loads, transfers and keeps the footer |
 | test_txn | 167 | pass | 26 injected power-loss points (each journal phase of deposit and withdraw, atomic-rename faults 1–6, torn save write); every scenario ends with exactly one copy of the Pokémon, no journal left, no needs_attention |
 | test_rom | 47 | pass | GBA/GB header identification, registry, capability flags (intl Gen I/II transfers Experimental, Japanese ones unsupported), Japanese vs international R/B/Y and GSC by destination code, library scan, save resolution, ambiguity flag, over-long ROM file names skipped (never truncated) |
-| test_ui | 52 | pass | glyph coverage of every EN+JP species/move/ability/nature name, Gen II/III item names, both Gen III charmaps, the Gen II charmap and every registry title in all 3 font sizes; scripted UI: backup restore, writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders; Gen II: Crystal box browsed, summary data, deposit to HOME and back (save restored byte-for-byte), Emerald as destination refused; Gen I: Red box browsed, summary incl. stored Gen I types, Red → HOME → Crystal with Time Capsule conversion, Lugia → Red refused, trainer/dex/info screens render |
-| **Total** | **4046** | **pass** | |
+| test_ui | 71 | pass | sprites built from a synthetic ROM in the library and drawn in the Pokédex list, cache reused on next start, no sprites with a header-only stub; Journal after a session (level-up/new-Pokémon entries, backups before and after); glyph coverage of every EN+JP species/move/ability/nature name, Gen II/III item names, both Gen III charmaps, the Gen II charmap and every registry title in all 3 font sizes; scripted UI: backup restore, writes-off blocks transfer (save SHA-1 unchanged), launch request, enable-writes dialog, deposit, cancel, withdraw, every screen renders; Gen II: Crystal box browsed, summary data, deposit to HOME and back (save restored byte-for-byte), Emerald as destination refused; Gen I: Red box browsed, summary incl. stored Gen I types, Red → HOME → Crystal with Time Capsule conversion, Lugia → Red refused, trainer/dex/info screens render |
+| **Total** | **4208** | **pass** | |
 
 ## 2. ARM build
 `make arm` with FunKey SDK 2.3.0 (GCC 10.2, musl, armv7-a/neon-vfpv4/hard-float):
@@ -26,7 +29,8 @@ real saves were checked by hand on the host (§6) and are never committed.
 
 ## 3. ARM binaries under QEMU user mode (`make arm-test`, qemu-arm 8.2.2)
 test_util 46, test_gen3 864, test_gen2 2214, test_gen1 218, test_legacy 358,
-test_home 80, test_txn 167, test_rom 47 — all pass (3994 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
+test_journal 72, test_inspect 36, test_sprites 35, test_home 80, test_txn 167,
+test_rom 47 — all pass (4137 checks). Also: ARM `pokecore-cli demo/inspect/deposit` produced a HOME
 store read back identically by the x86 build (format is endian-stable).
 `pokeos --version` runs under QEMU. The SDL UI itself was not run under QEMU
 (no display).
@@ -37,6 +41,13 @@ directory): `gambatte_libretro.so` loads the test GB ROM, 120 frames, audio
 produced, 32 KiB battery SRAM exposed; `gpsp_libretro.so` (dynarec, built-in
 open BIOS) loads the test GBA ROM, 120 frames, audio produced. picoarch
 itself (video/input on the device) was not run.
+
+Sprite scanner on real cartridge layouts (host, not in CI): pret/pokeemerald,
+pokefirered and pokeruby built locally with agbcc (SHA-1 f3ae0881…, 41cb23d8…,
+f28b6ffc… = retail Emerald, FireRed 1.0, Ruby 1.0). On each, every table found
+at exactly the address in the build's symbol file and 411/411 species decoded
+(Castform's multi-form picture included); a contact sheet and the UI were
+checked by eye. ROMs and renders stay outside the repository.
 
 ## 4. UI rendering
 37 screenshots (incl. 5 Gen II and 9 Gen I/II screens, among them a Gen I → HOME → Crystal transfer) rendered by the headless backend from the synthetic demo

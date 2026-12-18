@@ -103,7 +103,79 @@ void ui_pokeball(ui_t *ui, int cx, int cy, int r, uint16_t top, uint16_t bottom,
     fb_circle(ui->fb, cx, cy, r / 3, bottom == top ? line : rgb(250, 250, 250));
 }
 
+static ui_sprite_fn g_sprite_fn;
+void ui_set_sprite_source(ui_sprite_fn fn) { g_sprite_fn = fn; }
+bool ui_has_sprites(void) { return g_sprite_fn != NULL; }
+bool ui_sprite_for(int national, bool shiny, int size, ui_sprite_t *out) {
+    return g_sprite_fn && g_sprite_fn(national, shiny, size, out);
+}
+
+static int spr_index(const ui_sprite_t *s, int x, int y) {
+    int tile = (y >> 3) * (s->w >> 3) + (x >> 3);
+    int b = s->tiles[tile * 32 + (y & 7) * 4 + ((x & 7) >> 1)];
+    return (x & 1) ? b >> 4 : b & 15;
+}
+
+void ui_sprite_draw(ui_t *ui, const ui_sprite_t *s, int x, int y, int w, int h, bool dim) {
+    /* bounding box of opaque pixels */
+    int x0 = s->w, y0 = s->h, x1 = -1, y1 = -1;
+    for (int yy = 0; yy < s->h; yy++)
+        for (int xx = 0; xx < s->w; xx++)
+            if (spr_index(s, xx, yy)) {
+                if (xx < x0) x0 = xx;
+                if (xx > x1) x1 = xx;
+                if (yy < y0) y0 = yy;
+                if (yy > y1) y1 = yy;
+            }
+    if (x1 < 0) return;
+    int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    /* scale in 1/256 units, never enlarge (keeps pixel art crisp) */
+    int sc = 256;
+    if (w * 256 / bw < sc) sc = w * 256 / bw;
+    if (h * 256 / bh < sc) sc = h * 256 / bh;
+    int dw = bw * sc / 256, dh = bh * sc / 256;
+    if (dw < 1) dw = 1;
+    if (dh < 1) dh = 1;
+    int ox = x + (w - dw) / 2, oy = y + h - dh - (h - dh) / 4; /* sit slightly low */
+    fb_t *fb = ui->fb;
+    for (int dy = 0; dy < dh; dy++) {
+        int sy0 = y0 + dy * bh / dh, sy1 = y0 + (dy + 1) * bh / dh;
+        if (sy1 <= sy0) sy1 = sy0 + 1;
+        for (int dx = 0; dx < dw; dx++) {
+            int sx0 = x0 + dx * bw / dw, sx1 = x0 + (dx + 1) * bw / dw;
+            if (sx1 <= sx0) sx1 = sx0 + 1;
+            int r = 0, g = 0, b = 0, n = 0, tot = 0;
+            for (int sy = sy0; sy < sy1; sy++)
+                for (int sx = sx0; sx < sx1; sx++, tot++) {
+                    int i = spr_index(s, sx, sy);
+                    if (!i) continue;
+                    uint16_t c = s->pal[i];
+                    r += c >> 11; g += (c >> 5) & 63; b += c & 31; n++;
+                }
+            if (n * 2 < tot || !n) continue; /* mostly transparent */
+            uint16_t c = (uint16_t)(((r / n) << 11) | ((g / n) << 5) | (b / n));
+            if (dim) c = rgb_mix(c, ui->th->panel, 150);
+            int px = ox + dx, py = oy + dy;
+            if (px < fb->cx0 || py < fb->cy0 || px >= fb->cx1 || py >= fb->cy1) continue;
+            fb->px[py * FB_W + px] = c;
+        }
+    }
+}
+
 void ui_mon_token(ui_t *ui, int x, int y, int size, int national, int t1, int t2, bool shiny, bool egg, bool dim) {
+    ui_sprite_t spr;
+    if (!egg && g_sprite_fn && g_sprite_fn(national, shiny, size, &spr)) {
+        uint16_t base = rgb_mix(type_color(t1), ui->th->panel, 176);
+        if (dim) base = rgb_mix(base, ui->th->panel, 150);
+        int r = size / 2 - 1;
+        fb_circle(ui->fb, x + size / 2, y + size / 2 + r / 3, r * 3 / 4, base);
+        ui_sprite_draw(ui, &spr, x - size / 8, y - size / 8, size + size / 4, size + size / 8, dim);
+        if (shiny) {
+            static const char *star[] = {"..#..", "..#..", "#####", ".###.", ".#.#."};
+            fb_pattern(ui->fb, x + size - 6, y, star, 5, 1, rgb(255, 220, 40));
+        }
+        return;
+    }
     uint16_t c1 = egg ? rgb(236, 228, 196) : type_color(t1), c2 = egg ? rgb(196, 220, 160) : type_color(t2);
     if (dim) { c1 = rgb_mix(c1, ui->th->panel, 150); c2 = rgb_mix(c2, ui->th->panel, 150); }
     int r = size / 2 - 1, cx = x + size / 2, cy = y + size / 2;

@@ -126,9 +126,16 @@ void dex_draw(app_t *a) {
             fb_circle(ui->fb, 48, y + DROW / 2, 9, t->panel_alt);
             font_draw(ui->fb, &font_body, 62, y + 4, "?????", fg);
         } else {
-            uint16_t c1 = type_color(t1), c2 = type_color(t2);
-            fb_circle(ui->fb, 48, y + DROW / 2, 9, c1);
-            if (t2 != t1) { fb_clip(ui->fb, 48, y, 10, DROW); fb_circle(ui->fb, 48, y + DROW / 2, 9, c2); fb_noclip(ui->fb); }
+            ui_sprite_t spr;
+            if (ui_sprite_for(n, false, 24, &spr)) {
+                fb_clip(ui->fb, 4, y + 1, FB_W - 16, DROW - 2);
+                ui_sprite_draw(ui, &spr, 34, y - 1, 28, DROW, false);
+                fb_noclip(ui->fb);
+            } else {
+                uint16_t c1 = type_color(t1), c2 = type_color(t2);
+                fb_circle(ui->fb, 48, y + DROW / 2, 9, c1);
+                if (t2 != t1) { fb_clip(ui->fb, 48, y, 10, DROW); fb_circle(ui->fb, 48, y + DROW / 2, 9, c2); fb_noclip(ui->fb); }
+            }
             font_draw_fit(ui->fb, &font_body, 62, y + 4, 110, ui_species_name(a, n), fg);
         }
         if (state[n] == 2) ui_pokeball(ui, FB_W - 26, y + DROW / 2, 6, t->bad, rgb(250, 250, 250), rgb(30, 30, 30));

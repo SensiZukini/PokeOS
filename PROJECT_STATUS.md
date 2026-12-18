@@ -47,7 +47,10 @@ Status markers are updated as each lands; anything not marked done is not done.
 2. Pokémon Inspector (Hidden Power, shiny, IV/DV judge). — done (test_inspect; formulas checked against pret)
 3. Sprites read at runtime from the owner's own Gen III ROM (no art in the
    repo): signature scan of front-pic/palette tables, LZ77, cache under
-   $POKEOS_DATA/sprites. — pending
+   $POKEOS_DATA/sprites. — done (src/core/sprites.c; test_sprites + test_ui flow 15 on a
+   synthetic ROM layout; scanner verified on locally built pret Emerald, FireRed and Ruby
+   (retail SHA-1s), table addresses equal to the .sym files, 411/411 species decoded;
+   ROMs stay outside the repo. Device timing of the one-time cache build untested.)
 4. Event triggers via the games' own unlocks: Emerald/FRLG/RS tickets & ship
    flags, Crystal GS Ball (offsets from pret). — pending
 5. Link Trade Station with trade evolutions. — pending

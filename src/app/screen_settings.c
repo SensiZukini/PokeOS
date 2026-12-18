@@ -138,6 +138,10 @@ static const char *about_text[] = {
     "Copy game files you dumped yourself from cartridges you own into the \"Game Boy Advance\", "
     "\"Game Boy Color\" or \"Game Boy\" folder on the SD card. PokéOS ships no games, BIOS or "
     "copyrighted artwork.",
+    "POKÉMON PICTURES",
+    "When a Game Boy Advance Pokémon game is in your library, PokéOS reads the Pokémon pictures "
+    "from that file on this device and keeps a copy in PokeOS/sprites. Without one, coloured "
+    "type tokens are shown instead. Delete the folder to rebuild it.",
     "SAVE SAFETY",
     "Saves are read-only unless you turn on Save writes. Each transfer backs up the save into "
     "PokeOS/vault, journals every step and verifies the result. Interrupted transfers are "

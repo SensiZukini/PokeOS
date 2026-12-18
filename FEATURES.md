@@ -11,6 +11,7 @@
 | Pokédex | National #001–386, caught/seen merged from all readable Gen I, II and III saves and HOME, entry with types, base stats, abilities, growth, egg groups, gender ratio, catch rate |
 | Trainer | Card per Gen I / II / III save: name, ID, play time, dex counts, PC count, party; Gen I/II add badge count |
 | Settings | 9 original themes, Save writes (off by default, confirmation), Japanese names, spoiler-free Pokédex, export diagnostics, About/licenses |
+| Pokémon pictures | With a Gen III game in the library, real sprites (icons in grids and lists, front pictures in Summary/Pokédex, shiny palettes) read from that file on the device and cached in PokeOS/sprites; otherwise type-coloured tokens |
 | Adventure Journal | After every game launched from PokéOS: play time, new Pokémon, evolutions, party level-ups, badges (Gen I/II), new Pokédex entries, Pokémon that left the save. Home › Journal, newest first |
 | Save backups | Per-game list of automatic backups, made before and after every game session as well as before transfers/restores (sequence-numbered, identical consecutive copies skipped, newest 30 kept); restore validates the backup, backs up the current save first, replaces atomically and verifies |
 | Recovery | Interrupted transfers completed or rolled back at next PICO HOME open |

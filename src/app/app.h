@@ -11,6 +11,7 @@
 #include "core/gen3.h"
 #include "core/home.h"
 #include "core/library.h"
+#include "core/sprites.h"
 #include "ui/widgets.h"
 
 #define POKEOS_VERSION "0.1.0-dev"
@@ -75,8 +76,13 @@ typedef struct app {
     int dex_selected;
     int gameinfo_index;
     bool home_visited;
+    spr_set_t *sprites;      /* from the user's own Gen III ROM, or NULL */
+    int sprites_tried_count; /* library size when a build last failed */
 } app_t;
 
+/* Loads the sprite cache, building it from a Gen III ROM in the library if
+ * needed. Safe to call repeatedly. */
+void app_load_sprites(app_t *a);
 void app_init(app_t *a, const char *data_root, const char *const *rom_dirs, int n_rom_dirs, const char *picoarch_home);
 void app_shutdown(app_t *a);
 void app_key(app_t *a, int key);

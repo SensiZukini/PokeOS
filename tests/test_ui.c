@@ -9,6 +9,7 @@
 #include "core/gen1_synth.h"
 #include "core/gen2_synth.h"
 #include "core/gen3_synth.h"
+#include "core/sprites_synth.h"
 #include "core/journal.h"
 #include "core/library.h"
 #include "core/vault.h"
@@ -209,6 +210,7 @@ int main(void) {
     pk_file_sha1(sp, after);
     CHECK(memcmp(before, after, 20) == 0);
     CHECK_EQ(save_box_count(), 2);
+    CHECK(app.sprites == NULL); /* header-only ROM stub: tokens, no sprites */
     app_shutdown(&app); plat_quit();
 
     /* 2. library + launch request */
@@ -395,5 +397,28 @@ int main(void) {
     run("down down down right a down");          /* Journal tile */
     CHECK_EQ(app.stack[app.depth - 1], SCR_JOURNAL);
     app_shutdown(&app); plat_quit();
+
+    /* 15. sprites come from a Gen III ROM in the library (synthetic tables) */
+    {
+        size_t len;
+        uint8_t *srom = spr_synth_rom(&len);
+        char rp[700], cp[700];
+        snprintf(rp, sizeof rp, "%s/Emerald.gba", roms[0]);
+        snprintf(cp, sizeof cp, "%s/sprites/gen3.bin", data);
+        CHECK_EQ(pk_write_file_atomic(rp, srom, len), 0);
+        free(srom);
+        run("down down a");                      /* Pokédex list */
+        CHECK(app.sprites != NULL);
+        CHECK(pk_file_exists(cp));
+        CHECK(ui_has_sprites());
+        int green = 0;                           /* icon palette 1, colour 1 */
+        for (int i = 0; i < FB_W * FB_H; i++) green += app.fb.px[i] == 0x07E0;
+        CHECK(green > 50);
+        app_shutdown(&app); plat_quit();
+        CHECK(!ui_has_sprites());
+        run("down down a");                      /* second start loads the cache */
+        CHECK(app.sprites != NULL);
+        app_shutdown(&app); plat_quit();
+    }
     return t_report("test_ui");
 }

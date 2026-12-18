@@ -33,7 +33,22 @@ void ui_button_glyph(ui_t *ui, int x, int y, ui_btn_t b);
 int ui_type_badge(ui_t *ui, int x, int y, int type, bool small);
 void ui_stat_bar(ui_t *ui, int x, int y, int w, int h, int value, int max, uint16_t color);
 void ui_pokeball(ui_t *ui, int cx, int cy, int r, uint16_t top, uint16_t bottom, uint16_t line);
-/* Procedural token for a Pokémon (no copyrighted sprite). */
+/* A 4bpp tiled sprite supplied at runtime (read from the user's own ROM). */
+typedef struct {
+    const uint8_t *tiles;   /* GBA 4bpp tiles, colour 0 transparent */
+    int w, h;               /* multiples of 8 */
+    uint16_t pal[16];       /* RGB565 */
+} ui_sprite_t;
+/* Returns true and fills out when a sprite exists for the species; size is
+ * the box it will be drawn into (lets the source pick icon vs. picture). */
+typedef bool (*ui_sprite_fn)(int national, bool shiny, int size, ui_sprite_t *out);
+void ui_set_sprite_source(ui_sprite_fn fn);
+bool ui_has_sprites(void);
+bool ui_sprite_for(int national, bool shiny, int size, ui_sprite_t *out);
+/* Draws the sprite scaled down (never up) to fit w x h, centred. */
+void ui_sprite_draw(ui_t *ui, const ui_sprite_t *s, int x, int y, int w, int h, bool dim);
+/* Pokémon picture: the runtime sprite when available, otherwise a
+ * procedural type-coloured token (no copyrighted art is shipped). */
 void ui_mon_token(ui_t *ui, int x, int y, int size, int national, int type1, int type2, bool shiny, bool egg, bool dim);
 int ui_wrap(ui_t *ui, const pk_font_t *f, int x, int y, int w, int line_h, const char *text, uint16_t color, int max_lines);
 void ui_scrollbar(ui_t *ui, int x, int y, int h, int first, int visible, int total);
