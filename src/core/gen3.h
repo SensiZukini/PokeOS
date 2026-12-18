@@ -115,6 +115,7 @@ typedef struct {
     uint8_t play_minutes, play_seconds;
     uint32_t security_key;
     uint16_t dex_owned, dex_seen;
+    uint8_t dex_owned_bits[49];       /* national dex 1..386, bit (n-1) */
     /* section 1 (party) */
     uint8_t party_count;
     uint8_t party[6][GEN3_PK3_PARTY_SIZE];

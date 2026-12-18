@@ -92,6 +92,7 @@ static void enter(app_t *a, int s) {
     case SCR_TRAINER: trainer_enter(a); break;
     case SCR_SETTINGS: settings_enter(a); break;
     case SCR_VAULT: vault_enter(a); break;
+    case SCR_JOURNAL: journal_enter(a); break;
     default: break;
     }
 }
@@ -136,6 +137,7 @@ void app_key(app_t *a, int k) {
     case SCR_SETTINGS: settings_key(a, k); break;
     case SCR_ABOUT: about_key(a, k); break;
     case SCR_VAULT: vault_key(a, k); break;
+    case SCR_JOURNAL: journal_key(a, k); break;
     }
 }
 
@@ -176,6 +178,7 @@ void app_draw(app_t *a) {
     case SCR_SETTINGS: settings_draw(a); break;
     case SCR_ABOUT: about_draw(a); break;
     case SCR_VAULT: vault_draw(a); break;
+    case SCR_JOURNAL: journal_draw(a); break;
     }
     if (a->dlg_open) draw_dialog(a);
     if (a->toast[0]) ui_toast(&a->ui, a->toast, a->toast_err);

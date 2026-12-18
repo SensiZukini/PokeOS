@@ -5,7 +5,7 @@
 #include "app/app.h"
 #include "data/gen3_data.h"
 
-enum { H_CONTINUE, H_WORLDS, H_PICO, H_DEX, H_TRAINER, H_SETTINGS, H_ABOUT, H_COUNT };
+enum { H_CONTINUE, H_WORLDS, H_PICO, H_DEX, H_TRAINER, H_SETTINGS, H_JOURNAL, H_COUNT };
 static int sel;
 static int last_idx = -1;
 
@@ -43,8 +43,8 @@ void home_key(app_t *a, int k) {
         case H_PICO: app_push(a, SCR_PICO); break;
         case H_DEX: app_push(a, SCR_DEX); break;
         case H_TRAINER: app_push(a, SCR_TRAINER); break;
+        case H_JOURNAL: app_push(a, SCR_JOURNAL); break;
         case H_SETTINGS: app_push(a, SCR_SETTINGS); break;
-        case H_ABOUT: app_push(a, SCR_ABOUT); break;
         }
     }
 }
@@ -64,8 +64,8 @@ static void tile(app_t *a, int x, int y, int w, int h, const char *title, const 
     case 1: { static const char *p[] = {".###.", "#...#", "#.#.#", "#...#", ".###."}; fb_pattern(ui->fb, cx - 5, cy - 5, p, 5, 2, fg); break; }
     case 2: ui_pokeball(ui, cx, cy, 7, t->bad, rgb(250, 250, 250), rgb(30, 30, 30)); break;
     case 3: { static const char *p[] = {"####.", "#..#.", "####.", "#..#.", "####."}; fb_pattern(ui->fb, cx - 4, cy - 5, p, 5, 2, fg); break; }
-    case 4: { static const char *p[] = {".##..", "#..#.", ".##..", "####.", "#..#."}; fb_pattern(ui->fb, cx - 4, cy - 5, p, 5, 2, fg); break; }
-    case 5: { static const char *p[] = {"#.#.#", ".###.", "##.##", ".###.", "#.#.#"}; fb_pattern(ui->fb, cx - 5, cy - 5, p, 5, 2, fg); break; }
+    case 4: { static const char *p[] = {"#.#.#", ".###.", "##.##", ".###.", "#.#.#"}; fb_pattern(ui->fb, cx - 5, cy - 5, p, 5, 2, fg); break; }
+    case 5: { static const char *p[] = {"##.##", "#.#.#", "#.#.#", "#.#.#", "##.##"}; fb_pattern(ui->fb, cx - 5, cy - 5, p, 5, 2, fg); break; }
     case 6: { static const char *p[] = {"..#..", ".....", "..#..", "..#..", "..#.."}; fb_pattern(ui->fb, cx - 5, cy - 5, p, 5, 2, fg); break; }
     }
     font_draw_fit(ui->fb, &font_body, x + 27, y + (sub ? 3 : (h - 16) / 2), w - 28, title, fg);
@@ -104,7 +104,7 @@ void home_draw(app_t *a) {
         font_draw_fit(ui->fb, &font_small, x + 10, y + 36, w - 20, line, f ? t->text_on_accent : t->text_dim);
     }
 
-    static const char *titles[] = {NULL, "Adventures", "PICO HOME", "Pokédex", "Trainer", "Settings", "About"};
+    static const char *titles[] = {NULL, "Adventures", "PICO HOME", "Pokédex", "Trainer", "Settings", "Journal"};
     char subs[7][48];
     int ng = a->lib ? a->lib->count : 0;
     snprintf(subs[1], 48, "%d game%s", ng, ng == 1 ? "" : "s");
@@ -113,7 +113,7 @@ void home_draw(app_t *a) {
     snprintf(subs[3], 48, "National #%d", PK_NATIONAL_MAX);
     snprintf(subs[4], 48, "Cards & saves");
     snprintf(subs[5], 48, "%s", theme_get(a->cfg.theme)->name);
-    snprintf(subs[6], 48, "v%s", POKEOS_VERSION);
+    snprintf(subs[6], 48, "Your sessions");
     int ty = y + h + 8, tw = (FB_W - 16 - 6) / 2, th = 38;
     for (int i = H_WORLDS; i < H_COUNT; i++) {
         int col = (i - 1) % 2, row = (i - 1) / 2;

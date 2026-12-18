@@ -11,11 +11,11 @@ CSTD = -std=gnu11
 WARN = -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers
 INC  = -Isrc
 
-CORE_SRC = src/core/util.c src/core/gen3.c src/core/gen3_synth.c src/core/gen2.c src/core/gen2_synth.c src/core/gen1.c src/core/gen1_synth.c src/core/convert.c src/core/sharkport.c src/core/rom.c \
+CORE_SRC = src/core/util.c src/core/gen3.c src/core/gen3_synth.c src/core/gen2.c src/core/gen2_synth.c src/core/gen1.c src/core/gen1_synth.c src/core/convert.c src/core/journal.c src/core/sharkport.c src/core/rom.c \
            src/core/home.c src/core/txn.c src/core/vault.c src/core/library.c \
            src/core/config.c src/data/gen3_data.c src/data/gen2_data.c src/data/gen1_data.c
 UI_SRC   = src/ui/fb.c src/ui/font.c src/ui/theme.c src/ui/widgets.c src/data/font_data.c
-APP_SRC  = src/app/app.c src/app/screen_home.c src/app/screen_worlds.c src/app/screen_pico.c \
+APP_SRC  = src/app/app.c src/app/screen_home.c src/app/screen_journal.c src/app/screen_worlds.c src/app/screen_pico.c \
            src/app/screen_summary.c src/app/screen_dex.c src/app/screen_trainer.c \
            src/app/screen_settings.c src/app/screen_vault.c src/app/launch.c
 
@@ -32,7 +32,7 @@ ARM_LDFLAGS = -Wl,--gc-sections --sysroot=$(SYSROOT) -lSDL -lm
 host_obj = $(patsubst src/%.c,$(HOST_BUILD)/%.o,$(1))
 arm_obj  = $(patsubst src/%.c,$(ARM_BUILD)/%.o,$(1))
 
-TESTS = test_util test_gen3 test_gen2 test_gen1 test_legacy test_home test_txn test_rom test_ui
+TESTS = test_util test_gen3 test_gen2 test_gen1 test_legacy test_journal test_home test_txn test_rom test_ui
 
 .PHONY: all test arm arm-test shots clean data
 

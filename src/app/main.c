@@ -55,6 +55,7 @@ int main(int argc, char **argv) {
             remove(errp);
         }
     }
+    app_after_play(&app);
     while (!app.quit && !app.launch_rom[0]) {
         app_tick(&app, plat_ticks());
         if (app.dirty) { app_draw(&app); plat_present(&app.fb); }

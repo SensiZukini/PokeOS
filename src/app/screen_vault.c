@@ -128,7 +128,7 @@ void vault_draw(app_t *a) {
         if (!ngames) {
             ui_panel(ui, 10, CONTENT_Y + 12, FB_W - 20, 90);
             ui_wrap(ui, &font_small, 20, CONTENT_Y + 22, FB_W - 40, 13,
-                    "No game saves found yet. Backups are made automatically before every PICO HOME transfer and before every restore.",
+                    "No game saves found yet. Backups are made automatically before and after every game you play from PokéOS, before every PICO HOME transfer and before every restore.",
                     t->text_dim, 6);
         }
         for (int i = 0; i < glist.visible && glist.top + i < ngames; i++) {

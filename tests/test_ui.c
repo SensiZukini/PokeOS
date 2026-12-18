@@ -9,7 +9,9 @@
 #include "core/gen1_synth.h"
 #include "core/gen2_synth.h"
 #include "core/gen3_synth.h"
+#include "core/journal.h"
 #include "core/library.h"
+#include "core/vault.h"
 #include "core/util.h"
 #include "testlib.h"
 #include "ui/font.h"
@@ -337,5 +339,61 @@ int main(void) {
     app_shutdown(&app); plat_quit();
     pk_file_sha1(rsav, ra);
     CHECK(memcmp(rb, ra, 20) == 0);
+
+    /* 14. Adventure Journal: launch Red, "play" (Charizard levels up, a
+     * Pidgey is caught), come back: entry recorded, save backed up twice. */
+    run("");
+    int ri = -1;
+    for (int i = 0; i < app.lib->count; i++) if (strstr(app.lib->games[i].path, "Red.gb")) ri = i;
+    CHECK(ri >= 0);
+    launch_game(&app, ri);
+    CHECK(strstr(app.launch_rom, "Red.gb") != NULL);
+    app_shutdown(&app); plat_quit();
+    {
+        static gen1_synth_mon_t boxes[GEN1_BOXES * GEN1_BOX_SLOTS];
+        static bool occ[GEN1_BOXES * GEN1_BOX_SLOTS];
+        memset(occ, 0, sizeof occ);
+        /* same box Pokémon as add_red minus the transfers above, plus Pidgey */
+        gen1_save_t *sv = calloc(1, sizeof *sv);
+        uint8_t *b; size_t n; char err[160];
+        CHECK_EQ(pk_read_file(rsav, &b, &n, 1 << 20), 0);
+        CHECK_EQ(gen1_save_load(sv, b, n, err, sizeof err), 0);
+        int k = 0;
+        for (int s2 = 0; s2 < sv->boxes[0].count; s2++, k++) {
+            const gen1_pk1_t *m = &sv->boxes[0].mons[s2];
+            boxes[k] = (gen1_synth_mon_t){m->species, m->level, m->dv[1], m->dv[2], m->dv[3], m->dv[4], 0, NULL, {33, 0, 0, 0}};
+            occ[k] = true;
+        }
+        boxes[k] = (gen1_synth_mon_t){16, 4, 1, 2, 3, 4, 0, NULL, {33, 0, 0, 0}};
+        occ[k] = true;
+        const gen1_synth_mon_t party[] = {{6, 41, 15, 14, 13, 12, 9000, NULL, {52, 163, 0, 0}},
+                                          {25, 18, 10, 10, 10, 10, 0, "SPARKY", {84, 45, 0, 0}}};
+        static uint8_t img[GEN1_SAVE_SIZE];
+        gen1_synth_save_t cfg = {"RED", 13579, 0, true, false};
+        gen1_synth_save(&cfg, party, 2, boxes, occ, img);
+        CHECK_EQ(pk_write_file_atomic(rsav, img, sizeof img), 0);
+        free(b);
+        free(sv);
+    }
+    run("");
+    app_after_play(&app);
+    CHECK(strstr(app.toast, "Journal updated") != NULL);
+    {
+        journal_session_t s1[2];
+        CHECK_EQ(journal_read(data, s1, 2), 1);
+        int lv = 0, nw = 0;
+        for (int i = 0; i < s1[0].nev; i++) {
+            if (s1[0].ev[i].type == JEV_LEVEL_UP && s1[0].ev[i].a == 6 && s1[0].ev[i].c == 41) lv++;
+            if (s1[0].ev[i].type == JEV_NEW_MON && s1[0].ev[i].a == 16) nw++;
+        }
+        CHECK_EQ(lv, 1);
+        CHECK_EQ(nw, 1);
+        vault_entry_t ve[40];
+        CHECK(vault_list(data, "Red.sav", ve, 40) >= 2);
+    }
+    app_shutdown(&app); plat_quit();
+    run("down down down right a down");          /* Journal tile */
+    CHECK_EQ(app.stack[app.depth - 1], SCR_JOURNAL);
+    app_shutdown(&app); plat_quit();
     return t_report("test_ui");
 }

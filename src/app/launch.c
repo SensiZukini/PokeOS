@@ -2,8 +2,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "app/app.h"
+#include "core/journal.h"
 #include "core/util.h"
 #include "data/gen2_data.h"
 #include "data/gen3_data.h"
@@ -15,6 +17,18 @@ void launch_game(app_t *a, int idx) {
         app_toast(a, "This game cannot be launched.", true);
         return;
     }
+    /* Adventure Journal + automatic save history: digest and back up the
+     * save now; app_after_play() compares when PokéOS starts again. */
+    char save[640];
+    if (g->save_path[0]) snprintf(save, sizeof save, "%s", g->save_path);
+    else library_save_path(&a->lpaths, g, ".sav", save, sizeof save);
+    const pk_game_entry_t *e = g->rom.entry;
+    int gen = 0, hint = 0;
+    if (e->generation == 3 && e->gen3_game != GEN3_GAME_UNKNOWN) { gen = 3; hint = e->gen3_game; }
+    else if (e->generation == 2 && e->gen2_game != GEN2_GAME_UNKNOWN) { gen = 2; hint = e->gen2_game; }
+    else if (e->generation == 1 && e->gen1_save) gen = 1;
+    if (journal_begin(a->data_root, g->path, save, e->title, gen, hint) != 0)
+        pk_log("journal: could not record the launch of %s", g->path);
     snprintf(a->launch_rom, sizeof a->launch_rom, "%s", g->path);
     snprintf(a->launch_core, sizeof a->launch_core, "%s", g->rom.entry->core);
     snprintf(a->cfg.last_game, sizeof a->cfg.last_game, "%s", g->path);
@@ -112,4 +126,17 @@ const char *ui_ability_name(const app_t *a, int ab) {
 const char *ui_nature_name(const app_t *a, int n) {
     const gen3_nature_t *x = &gen3_natures[n % 25];
     return pick(x->name_en, x->name_ja, a->cfg.japanese_names);
+}
+
+void app_after_play(app_t *a) {
+    char title[64];
+    int n = journal_finish(a->data_root, (long long)time(NULL), title, sizeof title);
+    if (n > 0) {
+        char m[120];
+        snprintf(m, sizeof m, "Journal updated: %s", title);
+        app_toast(a, m, false);
+    } else if (n < 0) {
+        pk_log("journal: could not record the last session");
+    }
+    if (n != 0) app_rescan(a);
 }

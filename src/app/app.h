@@ -17,7 +17,7 @@
 
 enum {
     SCR_HOME, SCR_WORLDS, SCR_GAMEINFO, SCR_PICO, SCR_SUMMARY, SCR_DEX, SCR_DEXENTRY,
-    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_VAULT, SCR_COUNT
+    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_VAULT, SCR_JOURNAL, SCR_COUNT
 };
 
 /* A Pokémon prepared for display (from a save slot or a HOME record). */
@@ -104,6 +104,9 @@ void settings_dialog_result(app_t *a, int action, bool ok);
 void about_key(app_t *a, int k); void about_draw(app_t *a);
 void vault_enter(app_t *a); void vault_key(app_t *a, int k); void vault_draw(app_t *a);
 void vault_dialog_result(app_t *a, int action, bool ok);
+void journal_enter(app_t *a); void journal_key(app_t *a, int k); void journal_draw(app_t *a);
+/* Called once after start-up: records the session that just ended. */
+void app_after_play(app_t *a);
 
 /* Launch helpers (launch.c) */
 void launch_game(app_t *a, int lib_index);

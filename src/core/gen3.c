@@ -341,6 +341,8 @@ int gen3_save_load(gen3_save_t *sv, const uint8_t *buf, size_t len, gen3_game_t 
     sv->play_minutes = s0[0x10];
     sv->play_seconds = s0[0x11];
     sv->security_key = g == GEN3_GAME_E ? rd32(s0 + 0xAC) : g == GEN3_GAME_FRLG ? rd32(s0 + 0xF20) : 0;
+    memcpy(sv->dex_owned_bits, s0 + 0x28, 49);
+    sv->dex_owned_bits[48] &= 0x03;
     for (int i = 0; i < 49; i++) { /* 386 flags -> 49 bytes */
         for (int b = 0; b < 8; b++) {
             int n = i * 8 + b;

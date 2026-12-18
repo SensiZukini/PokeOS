@@ -8,6 +8,21 @@ DEMO="$(mktemp -d)"
 trap 'rm -rf "$DEMO"' EXIT
 "$ROOT/build/host/pokecore-cli" demo "$DEMO" >/dev/null
 mkdir -p "$OUT"
+# Two synthetic journal sessions for the Journal screenshot.
+mkdir -p "$DEMO/data"
+cat > "$DEMO/data/journal.txt" <<'JRNL'
+S 1797500000 0 Pokémon Emerald
+E 1 72 0 0
+E 3 252 253 0
+E 4 253 12 16
+E 2 263 4 0
+E 2 280 5 0
+S 1797590000 0 Pokémon Crystal
+E 1 45 0 0
+E 5 1 3 0
+E 2 215 23 0
+E 4 157 38 40
+JRNL
 run() {
     POKEOS_DATA="$DEMO/data" POKEOS_ROMS="$DEMO/roms" HOME="$DEMO/home" POKEOS_SHOTDIR="$OUT" \
     POKEOS_FAKE_BATTERY=76 POKEOS_HIDE_CLOCK=1 POKEOS_SCRIPT="$1" "$ROOT/build/host/pokeos-headless"
@@ -28,6 +43,7 @@ run "down down down a down down a b"
 run "down down down a down a a b up up right a y y y x shot:16-deposit-confirm a shot:17-deposit-done y y y shot:18-home-after-deposit"
 # Gen I -> HOME -> Gen II (Time Capsule conversion); START picks the destination.
 run "down right a y x shot:34-gen1-deposit-confirm a y start right shot:35-home-gen1-record x shot:36-withdraw-converted a shot:37-withdraw-converted-done"
+run "down down down right a shot:38-journal"
 run "down down down a down down down down a shot:21-save-backups down down a shot:22-backup-list a shot:23-restore-confirm"
 # The firmware PNG writer stores uncompressed deflate blocks (no zlib on
 # device); recompress for the repository when Pillow is available.
