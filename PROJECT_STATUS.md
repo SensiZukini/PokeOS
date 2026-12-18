@@ -55,7 +55,8 @@ Status markers are updated as each lands; anything not marked done is not done.
    flags, Crystal GS Ball (offsets from pret). — done (src/core/events.c, Adventures › Y
    Events; test_events 153 incl. power loss + torn write, test_ui flow 16. Synthetic saves
    only: not yet confirmed in a real game that the ferry/receptionist reacts.)
-5. Link Trade Station with trade evolutions. — pending
+5. Link Trade Station with trade evolutions. — done (src/core/trade.c, home_trade_evolve; Summary of a
+   PICO HOME Pokémon › A Trade; test_trade 81, test_ui flow 17. Moves learnt on evolution are not added.)
 6. Living Dex tracker. — pending
 7. Pokémon buddy companion (Tamagotchi-style). — pending
 

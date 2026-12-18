@@ -187,6 +187,7 @@ void app_key(app_t *a, int k) {
             else if (act == DLG_ENABLE_WRITES) settings_dialog_result(a, act, ok);
             else if (act == DLG_RESTORE) vault_dialog_result(a, act, ok);
             else if (act == DLG_EVENT) events_dialog_result(a, act, ok);
+            else if (act == DLG_TRADE) summary_dialog_result(a, act, ok);
         }
         return;
     }

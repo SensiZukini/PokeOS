@@ -77,6 +77,7 @@ typedef struct app {
     int gameinfo_index;
     bool home_visited;
     spr_set_t *sprites;      /* from the user's own Gen III ROM, or NULL */
+    bool pico_reload;        /* PICO HOME cells changed elsewhere */
     int events_game;         /* library index for the Event Pokémon screen */
     int sprites_tried_count; /* library size when a build last failed */
 } app_t;
@@ -103,6 +104,7 @@ void gameinfo_key(app_t *a, int k); void gameinfo_draw(app_t *a);
 void pico_enter(app_t *a);   void pico_key(app_t *a, int k);   void pico_draw(app_t *a);
 void pico_dialog_result(app_t *a, int action, bool ok);
 void summary_key(app_t *a, int k); void summary_draw(app_t *a);
+void summary_dialog_result(app_t *a, int action, bool ok);
 void dex_enter(app_t *a);    void dex_key(app_t *a, int k);    void dex_draw(app_t *a);
 void dexentry_key(app_t *a, int k); void dexentry_draw(app_t *a);
 void trainer_enter(app_t *a); void trainer_key(app_t *a, int k); void trainer_draw(app_t *a);
@@ -141,6 +143,6 @@ const char *ui_ability_name(const app_t *a, int ability);
 const char *ui_nature_name(const app_t *a, int nature);
 
 /* Dialog action ids */
-enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES, DLG_RESTORE, DLG_EVENT };
+enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES, DLG_RESTORE, DLG_EVENT, DLG_TRADE };
 
 #endif

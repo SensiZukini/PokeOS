@@ -5,10 +5,63 @@
 #include "app/app.h"
 #include "core/convert.h"
 #include "core/inspect.h"
+#include "core/trade.h"
 #include "data/gen1_data.h"
 #include "data/gen3_data.h"
 
+/* Trade evolution available for the viewed HOME Pokémon (0 if none). */
+static int trade_to(const app_t *a, bool *uses, int *need) {
+    const mon_view_t *m = &a->summary;
+    if (!m->present || !m->from_home) return 0;
+    if (m->gen == 3) return m->pk.is_egg ? 0 : trade_target(3, m->pk.national, m->pk.item, uses, need);
+    if (m->gen == 2) return m->pk2.is_egg ? 0 : trade_target(2, m->pk2.species, m->pk2.item, uses, need);
+    return trade_target(1, m->pk1.species, 0, uses, need);
+}
+
+static int mon_national(const mon_view_t *m) {
+    return m->gen == 3 ? m->pk.national : m->gen == 2 ? m->pk2.species : m->pk1.species;
+}
+
+static void summary_footer(app_t *a) {
+    static const ui_hint_t h[] = {{BTN_L, "◀▶ Page"}, {BTN_B, "Back"}, {0, NULL}};
+    static const ui_hint_t ht[] = {{BTN_L, "◀▶ Page"}, {BTN_A, "Trade"}, {BTN_B, "Back"}, {0, NULL}};
+    ui_footer(&a->ui, trade_to(a, NULL, NULL) ? ht : h);
+}
+
+void summary_dialog_result(app_t *a, int action, bool ok) {
+    if (action != DLG_TRADE || !ok) return;
+    mon_view_t *m = &a->summary;
+    int from = mon_national(m);
+    char why[120];
+    if (!app_ensure_home(a)) { app_toast(a, "PICO HOME storage unavailable.", true); return; }
+    int to = home_trade_evolve(&a->home, m->rec.uuid, why, sizeof why);
+    if (!to) { app_toast(a, why, true); return; }
+    home_record_read(&a->home, m->rec.uuid, &m->rec);
+    if (m->gen == 3) gen3_pk3_parse(m->rec.payload, &m->pk);
+    else if (m->gen == 2) gen2_payload_parse(m->rec.payload, m->gen2_game, &m->pk2);
+    else gen1_payload_parse(m->rec.payload, &m->pk1);
+    a->pico_reload = true;
+    char msg[120];
+    snprintf(msg, sizeof msg, "%s evolved into %s!", ui_species_name(a, from), ui_species_name(a, to));
+    app_toast(a, msg, false);
+}
+
 void summary_key(app_t *a, int k) {
+    if (k == KEY_A) {
+        bool uses = false;
+        int need = 0, to = trade_to(a, &uses, &need);
+        if (!to) return;
+        const mon_view_t *m = &a->summary;
+        int gen = m->gen, from = mon_national(m);
+        char body[320];
+        snprintf(body, sizeof body,
+                 "%s evolves into %s, as if traded away and back.%s%s%s Moves stay as they are. Stored in PICO HOME; "
+                 "withdraw it to a game afterwards.",
+                 ui_species_name(a, from), ui_species_name(a, to), uses ? " Its " : "",
+                 uses ? trade_item_name(gen, need) : "", uses ? " is used up." : "");
+        app_confirm(a, "Link trade?", body, DLG_TRADE, false);
+        return;
+    }
     if (k == KEY_B || k == KEY_MENU) app_pop(a);
     else if (k == KEY_RIGHT || k == KEY_R) a->summary_page = (a->summary_page + 1) % 4;
     else if (k == KEY_LEFT || k == KEY_L) a->summary_page = (a->summary_page + 3) % 4;
@@ -158,8 +211,7 @@ static void summary_draw_gen2(app_t *a) {
             font_draw_right(ui->fb, &font_small, FB_W - 30, yy + 7, l, t->text_dim);
         }
     }
-    static const ui_hint_t h[] = {{BTN_L, "◀▶ Page"}, {BTN_B, "Back"}, {0, NULL}};
-    ui_footer(ui, h);
+    summary_footer(a);
 }
 
 /* Gen I (Red/Blue/Yellow) Pokémon: read-only view.  Gen I has no held
@@ -250,8 +302,7 @@ static void summary_draw_gen1(app_t *a) {
             font_draw_right(ui->fb, &font_small, FB_W - 30, yy + 7, l, t->text_dim);
         }
     }
-    static const ui_hint_t h[] = {{BTN_L, "◀▶ Page"}, {BTN_B, "Back"}, {0, NULL}};
-    ui_footer(ui, h);
+    summary_footer(a);
 }
 
 void summary_draw(app_t *a) {
@@ -377,6 +428,5 @@ void summary_draw(app_t *a) {
             font_draw_right(ui->fb, &font_small, FB_W - 30, yy + 7, l, t->text_dim);
         }
     }
-    static const ui_hint_t h[] = {{BTN_L, "◀▶ Page"}, {BTN_B, "Back"}, {0, NULL}};
-    ui_footer(ui, h);
+    summary_footer(a);
 }

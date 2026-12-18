@@ -116,6 +116,10 @@ int home_move(home_t *h, int from_box, int from_slot, int to_box, int to_slot);
  * backup → journal → atomic write → SHA-1 verify; recovery restores the
  * backup if interrupted mid-write. The caller has already verified img. */
 int home_patch_save(home_t *h, const char *save_path, const uint8_t *img, size_t len, const char *what);
+/* Link Trade Station: evolves the committed record uuid by trade (trade.h),
+ * rewriting the record atomically; receipt in home/history.log. Returns the
+ * new national dex number, or 0 with why filled. */
+int home_trade_evolve(home_t *h, const char *uuid, char *why, size_t n);
 /* Runs journal recovery (also called by home_open). */
 int home_recover(home_t *h);
 

@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "core/convert.h"
+#include "core/trade.h"
 #include "core/txn.h"
 #include "core/util.h"
 #include "core/vault.h"
@@ -335,6 +336,25 @@ static void history_log(home_t *h, const char *op, const char *uuid, const home_
     fflush(f);
     fsync(fileno(f));
     fclose(f);
+}
+
+int home_trade_evolve(home_t *h, const char *uuid, char *why, size_t n) {
+    home_record_t r;
+    if (home_record_read(h, uuid, &r) != 0) { snprintf(why, n, "Cannot read this Pokémon's record."); return 0; }
+    if (r.state != REC_COMMITTED) { snprintf(why, n, "This Pokémon is in the middle of a transfer."); return 0; }
+    int to = trade_evolve_payload(r.format, r.payload, r.payload_len, why, n);
+    if (!to) return 0;
+    r.flags |= RECF_EDITED;
+    if (home_record_write(h, &r) != 0) { snprintf(why, n, "Could not write the record; nothing changed."); return 0; }
+    home_record_t chk;
+    if (home_record_read(h, uuid, &chk) != 0 || memcmp(chk.payload, r.payload, r.payload_len) != 0) {
+        snprintf(why, n, "Record verification failed.");
+        return 0;
+    }
+    int box = -1, slot = -1;
+    find_uuid(h, uuid, &box, &slot);
+    history_log(h, "trade", uuid, &r, "-", box, slot);
+    return to;
 }
 
 /* ---- preflight ---- */

@@ -11,6 +11,7 @@
 #include "core/gen3_synth.h"
 #include "core/sprites_synth.h"
 #include "core/events.h"
+#include "core/trade.h"
 #include "core/config.h"
 #include "core/journal.h"
 #include "core/library.h"
@@ -454,6 +455,41 @@ int main(void) {
         gen3_save_free(sv);
         free(sv);
         free(b);
+    }
+    /* 17. Link trade from the Summary of a HOME Pokémon */
+    {
+        char tsave[700], uuid[HOME_UUID_LEN + 1];
+        snprintf(tsave, sizeof tsave, "%s/trade_src.sav", dir);
+        static uint8_t boxes[GEN3_BOXES * GEN3_BOX_SLOTS][GEN3_PK3_BOX_SIZE];
+        static bool occ[GEN3_BOXES * GEN3_BOX_SLOTS];
+        gen3_synth_mon_t km = {64, 30, 0x0BADF00D, NULL, 0, {93, 0, 0, 0}, false};
+        gen3_synth_pk3(&km, 1, 2, boxes[0]);
+        occ[0] = true;
+        static uint8_t img[GEN3_SAVE_SIZE];
+        gen3_synth_save_t cfg = {GEN3_GAME_E, "TRADER", 1, 2, 10, true, 0};
+        gen3_synth_save(&cfg, (const uint8_t(*)[GEN3_PK3_BOX_SIZE])boxes, occ, GEN3_BOXES * GEN3_BOX_SLOTS, img);
+        pk_write_file_atomic(tsave, img, sizeof img);
+        run("");
+        CHECK(app_ensure_home(&app));
+        CHECK_EQ(home_deposit_gen3(&app.home, tsave, GEN3_GAME_E, NULL, 0, 0, -1, -1, uuid), 0);
+        mon_view_t *m = &app.summary;
+        memset(m, 0, sizeof *m);
+        m->present = true; m->gen = 3; m->from_home = true;
+        CHECK_EQ(home_record_read(&app.home, uuid, &m->rec), 0);
+        gen3_pk3_parse(m->rec.payload, &m->pk);
+        app_push(&app, SCR_SUMMARY);
+        app_key(&app, KEY_A);
+        CHECK(app.dlg_open);
+        app_key(&app, KEY_A);
+        CHECK(strstr(app.toast, "Kadabra evolved into Alakazam") != NULL);
+        CHECK_EQ(app.summary.pk.national, 65);
+        home_record_t r;
+        CHECK_EQ(home_record_read(&app.home, uuid, &r), 0);
+        CHECK_EQ(home_record_species(&r), 65);
+        app_key(&app, KEY_A);                    /* Alakazam: no further trade */
+        CHECK(!app.dlg_open);
+        app_draw(&app);
+        app_shutdown(&app); plat_quit();
     }
     return t_report("test_ui");
 }

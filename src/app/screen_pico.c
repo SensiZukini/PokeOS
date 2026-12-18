@@ -317,6 +317,7 @@ void pico_key(app_t *a, int k) {
 }
 
 void pico_draw(app_t *a) {
+    if (a->pico_reload) { a->pico_reload = false; load_cells(a); }
     ui_t *ui = &a->ui;
     const theme_t *t = ui->th;
     ui_background(ui);
