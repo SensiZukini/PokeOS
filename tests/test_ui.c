@@ -491,5 +491,22 @@ int main(void) {
         app_draw(&app);
         app_shutdown(&app); plat_quit();
     }
+    /* 18. Living Dex counts stored Pokémon (saves + PICO HOME) */
+    {
+        run("down down a y");
+        app_draw(&app);
+        CHECK(dex_stored(65) >= 1);              /* Alakazam in PICO HOME */
+        CHECK(dex_living_total() > 0);
+        CHECK(dex_living_total() <= 386);
+        int miss = 0;
+        for (int i = 1; i <= 386; i++) if (!dex_stored(i % 386 + 1)) { miss = i % 386 + 1; break; }  /* after #001 */
+        CHECK(miss > 0);
+        app_key(&app, KEY_X);                    /* jump to the next missing species */
+        app_key(&app, KEY_A);
+        CHECK_EQ(app.stack[app.depth - 1], SCR_DEXENTRY);
+        CHECK_EQ(dex_stored(app.dex_selected), 0);  /* landed on a missing one */
+        app_draw(&app);
+        app_shutdown(&app); plat_quit();
+    }
     return t_report("test_ui");
 }

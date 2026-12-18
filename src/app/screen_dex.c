@@ -9,6 +9,55 @@
 
 static uint8_t state[PK_NATIONAL_MAX + 1];   /* 0 unknown, 1 seen, 2 caught */
 static int n_seen, n_caught, n_sources;
+/* Living Dex: Pokémon actually stored (party, PC boxes, PICO HOME). */
+static uint16_t live[PK_NATIONAL_MAX + 1];
+static char live_where[PK_NATIONAL_MAX + 1][40];
+static int n_live;
+static bool living_mode;
+
+static void add_live(int n, const char *title, const char *place) {
+    if (n < 1 || n > PK_NATIONAL_MAX) return;
+    if (!live[n]++) snprintf(live_where[n], sizeof live_where[n], "%s · %s", title, place);
+}
+
+static void live_gen3(const gen3_save_t *sv, const char *title) {
+    char pl[24];
+    for (int i = 0; i < sv->party_count; i++) {
+        gen3_pk3_t p;
+        gen3_pk3_parse(sv->party[i], &p);
+        if (p.checksum_ok && !p.is_egg && !p.bad_egg) add_live(p.national, title, "Party");
+    }
+    for (int b = 0; b < GEN3_BOXES; b++)
+        for (int s = 0; s < GEN3_BOX_SLOTS; s++) {
+            const uint8_t *raw = gen3_box_raw(sv, b, s);
+            if (gen3_pk3_is_empty(raw)) continue;
+            gen3_pk3_t p;
+            gen3_pk3_parse(raw, &p);
+            snprintf(pl, sizeof pl, "Box %d", b + 1);
+            if (p.checksum_ok && !p.is_egg && !p.bad_egg) add_live(p.national, title, pl);
+        }
+}
+
+static void live_gen2(const gen2_save_t *sv, const char *title) {
+    char pl[24];
+    for (int i = 0; i < sv->party_count; i++)
+        if (!sv->party[i].is_egg) add_live(sv->party[i].species, title, "Party");
+    for (int b = 0; b < GEN2_BOXES; b++)
+        for (int s = 0; s < sv->boxes[b].count; s++) {
+            snprintf(pl, sizeof pl, "Box %d", b + 1);
+            if (!sv->boxes[b].mons[s].is_egg) add_live(sv->boxes[b].mons[s].species, title, pl);
+        }
+}
+
+static void live_gen1(const gen1_save_t *sv, const char *title) {
+    char pl[24];
+    for (int i = 0; i < sv->party_count; i++) add_live(sv->party[i].species, title, "Party");
+    for (int b = 0; b < GEN1_BOXES; b++) {
+        if (!sv->boxes[b].valid) continue;
+        snprintf(pl, sizeof pl, "Box %d", b + 1);
+        for (int s = 0; s < sv->boxes[b].count; s++) add_live(sv->boxes[b].mons[s].species, title, pl);
+    }
+}
 static ui_list_t list;
 #define DROW 24
 
@@ -45,6 +94,7 @@ static void merge_gen1(const gen1_save_t *sv) {
 
 void dex_enter(app_t *a) {
     memset(state, 0, sizeof state);
+    memset(live, 0, sizeof live);
     n_sources = 0;
     for (int i = 0; a->lib && i < a->lib->count; i++) {
         const lib_game_t *g = &a->lib->games[i];
@@ -52,14 +102,18 @@ void dex_enter(app_t *a) {
         char err[160];
         if (game_has_gen3_saves(g)) {
             gen3_save_t sv;
-            if (app_load_gen3_save(a, g, &sv, err, sizeof err) == 0) { merge_save(&sv); gen3_save_free(&sv); }
+            if (app_load_gen3_save(a, g, &sv, err, sizeof err) == 0) {
+                merge_save(&sv);
+                live_gen3(&sv, g->rom.entry->title);
+                gen3_save_free(&sv);
+            }
         } else if (game_has_gen2_saves(g)) {
             gen2_save_t *sv2 = malloc(sizeof *sv2);
-            if (sv2 && app_load_gen2_save(a, g, sv2, err, sizeof err) == 0) merge_gen2(sv2);
+            if (sv2 && app_load_gen2_save(a, g, sv2, err, sizeof err) == 0) { merge_gen2(sv2); live_gen2(sv2, g->rom.entry->title); }
             free(sv2);
         } else if (game_has_gen1_saves(g)) {
             gen1_save_t *sv1 = malloc(sizeof *sv1);
-            if (sv1 && app_load_gen1_save(a, g, sv1, err, sizeof err) == 0) merge_gen1(sv1);
+            if (sv1 && app_load_gen1_save(a, g, sv1, err, sizeof err) == 0) { merge_gen1(sv1); live_gen1(sv1, g->rom.entry->title); }
             free(sv1);
         }
     }
@@ -77,14 +131,26 @@ void dex_enter(app_t *a) {
                     ok = p.checksum_ok;
                     egg = p.is_egg;
                 }
-                if (ok && !egg && sp >= 1 && sp <= PK_NATIONAL_MAX) state[sp] = 2;
+                if (ok && !egg && sp >= 1 && sp <= PK_NATIONAL_MAX) {
+                    state[sp] = 2;
+                    char pl[24];
+                    snprintf(pl, sizeof pl, "Box %d", b + 1);
+                    add_live(sp, "PICO HOME", pl);
+                }
             }
         n_sources++;
     }
-    n_seen = n_caught = 0;
-    for (int n = 1; n <= PK_NATIONAL_MAX; n++) { if (state[n]) n_seen++; if (state[n] == 2) n_caught++; }
+    n_seen = n_caught = n_live = 0;
+    for (int n = 1; n <= PK_NATIONAL_MAX; n++) {
+        if (state[n]) n_seen++;
+        if (state[n] == 2) n_caught++;
+        if (live[n]) n_live++;
+    }
     ui_list_set(&list, PK_NATIONAL_MAX, (CONTENT_H - 22) / DROW);
 }
+
+int dex_stored(int n) { return n >= 1 && n <= PK_NATIONAL_MAX ? live[n] : 0; }
+int dex_living_total(void) { return n_live; }
 
 static bool hidden(app_t *a, int n) { return a->cfg.spoiler_free && state[n] == 0; }
 
@@ -92,6 +158,22 @@ void dex_key(app_t *a, int k) {
     if (k == KEY_B || k == KEY_MENU) { app_pop(a); return; }
     if (k == KEY_LEFT) k = KEY_L;
     if (k == KEY_RIGHT) k = KEY_R;
+    if (k == KEY_Y && n_sources) {
+        living_mode = !living_mode;
+        return;
+    }
+    if (k == KEY_X && living_mode) {
+        for (int i = 1; i <= PK_NATIONAL_MAX; i++) {
+            int n = (list.sel + i) % PK_NATIONAL_MAX + 1;
+            if (!live[n]) {
+                list.sel = n - 1;
+                ui_list_set(&list, list.count, list.visible);
+                return;
+            }
+        }
+        app_toast(a, "Living Dex complete!", false);
+        return;
+    }
     ui_list_key(&list, k);
     if (k == KEY_A) {
         int n = list.sel + 1;
@@ -108,7 +190,8 @@ void dex_draw(app_t *a) {
     ui_header(ui, "Pokédex");
     char l[96];
     fb_fill(ui->fb, 0, CONTENT_Y, FB_W, 20, t->panel_alt);
-    if (n_sources) snprintf(l, sizeof l, "Seen %d · Caught %d of %d", n_seen, n_caught, PK_NATIONAL_MAX);
+    if (n_sources && living_mode) snprintf(l, sizeof l, "Living Dex · %d of %d stored", n_live, PK_NATIONAL_MAX);
+    else if (n_sources) snprintf(l, sizeof l, "Seen %d · Caught %d · Living %d", n_seen, n_caught, n_live);
     else snprintf(l, sizeof l, "National Pokédex · %d species", PK_NATIONAL_MAX);
     font_draw_fit(ui->fb, &font_small, 8, CONTENT_Y + 4, FB_W - 16, l, t->text);
     int y0 = CONTENT_Y + 22;
@@ -138,12 +221,21 @@ void dex_draw(app_t *a) {
             }
             font_draw_fit(ui->fb, &font_body, 62, y + 4, 110, ui_species_name(a, n), fg);
         }
-        if (state[n] == 2) ui_pokeball(ui, FB_W - 26, y + DROW / 2, 6, t->bad, rgb(250, 250, 250), rgb(30, 30, 30));
+        if (living_mode) {
+            if (live[n] > 1) {
+                snprintf(l, sizeof l, "x%d", live[n]);
+                font_draw_right(ui->fb, &font_small, FB_W - 34, y + 6, l, f ? t->text_on_accent : t->text_dim);
+            }
+            if (live[n]) ui_pokeball(ui, FB_W - 26, y + DROW / 2, 6, t->good, rgb(250, 250, 250), rgb(30, 30, 30));
+            else font_draw_right(ui->fb, &font_small, FB_W - 18, y + 6, "Missing", f ? t->text_on_accent : t->warn);
+        } else if (state[n] == 2) ui_pokeball(ui, FB_W - 26, y + DROW / 2, 6, t->bad, rgb(250, 250, 250), rgb(30, 30, 30));
         else if (state[n] == 1) fb_circle(ui->fb, FB_W - 26, y + DROW / 2, 3, f ? t->text_on_accent : t->text_dim);
     }
     ui_scrollbar(ui, FB_W - 8, y0, list.visible * DROW, list.top, list.visible, list.count);
-    static const ui_hint_t h[] = {{BTN_A, "Entry"}, {BTN_L, "Page"}, {BTN_B, "Back"}, {0, NULL}};
-    ui_footer(ui, h);
+    static const ui_hint_t h0[] = {{BTN_A, "Entry"}, {BTN_L, "Page"}, {BTN_B, "Back"}, {0, NULL}};
+    static const ui_hint_t h1[] = {{BTN_A, "Entry"}, {BTN_Y, "Living"}, {BTN_B, "Back"}, {0, NULL}};
+    static const ui_hint_t h2[] = {{BTN_A, "Entry"}, {BTN_X, "Missing"}, {BTN_Y, "All"}, {BTN_B, "Back"}, {0, NULL}};
+    ui_footer(ui, !n_sources ? h0 : living_mode ? h2 : h1);
 }
 
 /* ---- Entry ---- */
@@ -209,17 +301,25 @@ void dexentry_draw(app_t *a) {
     if (si->abilities[1] && si->abilities[1] != si->abilities[0])
         snprintf(l, sizeof l, "%s / %s", ui_ability_name(a, si->abilities[0]), ui_ability_name(a, si->abilities[1]));
     else snprintf(l, sizeof l, "%s", ui_ability_name(a, si->abilities[0]));
-    font_draw(ui->fb, &font_small, 12, y + 4, "Ability", t->text_dim);
-    font_draw_fit(ui->fb, &font_small, 70, y + 4, FB_W - 84, l, t->text);
-    font_draw(ui->fb, &font_small, 12, y + 17, "Growth", t->text_dim);
-    font_draw(ui->fb, &font_small, 70, y + 17, si->growth_rate < 6 ? growth[si->growth_rate] : "?", t->text);
+    int r0 = n_sources ? 2 : 4, rs = n_sources ? 11 : 13;
+    font_draw(ui->fb, &font_small, 12, y + r0, "Ability", t->text_dim);
+    font_draw_fit(ui->fb, &font_small, 70, y + r0, FB_W - 84, l, t->text);
+    font_draw(ui->fb, &font_small, 12, y + r0 + rs, "Growth", t->text_dim);
+    font_draw(ui->fb, &font_small, 70, y + r0 + rs, si->growth_rate < 6 ? growth[si->growth_rate] : "?", t->text);
     snprintf(l, sizeof l, "Total %d", total);
-    font_draw_right(ui->fb, &font_small, FB_W - 14, y + 17, l, t->text_dim);
+    font_draw_right(ui->fb, &font_small, FB_W - 14, y + r0 + rs, l, t->text_dim);
     if (si->egg_groups[1] != si->egg_groups[0] && si->egg_groups[1] < 16)
         snprintf(l, sizeof l, "%s / %s", egg[si->egg_groups[0] % 16], egg[si->egg_groups[1]]);
     else snprintf(l, sizeof l, "%s", egg[si->egg_groups[0] % 16]);
-    font_draw(ui->fb, &font_small, 12, y + 30, "Eggs", t->text_dim);
-    font_draw_fit(ui->fb, &font_small, 70, y + 30, FB_W - 84, l, t->text);
+    font_draw(ui->fb, &font_small, 12, y + r0 + 2 * rs, "Eggs", t->text_dim);
+    font_draw_fit(ui->fb, &font_small, 70, y + r0 + 2 * rs, FB_W - 84, l, t->text);
+    if (n_sources) {
+        font_draw(ui->fb, &font_small, 12, y + r0 + 3 * rs, "Stored", t->text_dim);
+        if (live[n] > 1) snprintf(l, sizeof l, "%s (+%d)", live_where[n], live[n] - 1);
+        else if (live[n]) snprintf(l, sizeof l, "%s", live_where[n]);
+        else snprintf(l, sizeof l, "None in your saves or PICO HOME");
+        font_draw_fit(ui->fb, &font_small, 70, y + r0 + 3 * rs, FB_W - 84, l, live[n] ? t->text : t->text_dim);
+    }
     static const ui_hint_t h[] = {{BTN_B, "Back"}, {0, NULL}};
     ui_footer(ui, h);
 }

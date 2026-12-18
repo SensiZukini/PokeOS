@@ -57,7 +57,9 @@ Status markers are updated as each lands; anything not marked done is not done.
    only: not yet confirmed in a real game that the ferry/receptionist reacts.)
 5. Link Trade Station with trade evolutions. — done (src/core/trade.c, home_trade_evolve; Summary of a
    PICO HOME Pokémon › A Trade; test_trade 81, test_ui flow 17. Moves learnt on evolution are not added.)
-6. Living Dex tracker. — pending
+6. Living Dex tracker. — done (screen_dex.c: Y toggles Living Dex in the Pokédex once any save/HOME is readable;
+   counts non-egg Pokémon in parties, PC boxes and PICO HOME; xN copies, Missing, X jumps to next missing;
+   entry shows "Stored: <game> · Box N (+k)"; test_ui flow 18; screenshots 44/45)
 7. Pokémon buddy companion (Tamagotchi-style). — pending
 
 ## Exact next tasks

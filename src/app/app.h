@@ -107,6 +107,8 @@ void summary_key(app_t *a, int k); void summary_draw(app_t *a);
 void summary_dialog_result(app_t *a, int action, bool ok);
 void dex_enter(app_t *a);    void dex_key(app_t *a, int k);    void dex_draw(app_t *a);
 void dexentry_key(app_t *a, int k); void dexentry_draw(app_t *a);
+int dex_stored(int national);    /* Living Dex: copies found at the last dex_enter */
+int dex_living_total(void);
 void trainer_enter(app_t *a); void trainer_key(app_t *a, int k); void trainer_draw(app_t *a);
 void settings_enter(app_t *a); void settings_key(app_t *a, int k); void settings_draw(app_t *a);
 void settings_dialog_result(app_t *a, int action, bool ok);
