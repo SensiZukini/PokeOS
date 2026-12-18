@@ -28,9 +28,9 @@ run() {
     POKEOS_FAKE_BATTERY=76 POKEOS_HIDE_CLOCK=1 POKEOS_SCRIPT="$1" "$ROOT/build/host/pokeos-headless"
 }
 run "shot:01-home down shot:02-home-focus a shot:03-adventures x shot:04-game-details"
-run "down right a shot:05-pico-home y shot:29-pico-red a shot:30-gen1-summary-info right shot:31-gen1-summary-stats right shot:32-gen1-summary-moves"
-run "down right a y y shot:24-pico-crystal a shot:25-gen2-summary-info right shot:26-gen2-summary-stats right shot:27-gen2-summary-moves"
-run "down right a y y y shot:06-pico-emerald right a shot:07-summary-info right shot:08-summary-stats right shot:09-summary-moves"
+run "down right a shot:05-pico-home y shot:29-pico-red a shot:30-gen1-summary-info right shot:31-gen1-summary-stats right shot:32-gen1-summary-moves right shot:40-gen1-summary-inspect"
+run "down right a y y shot:24-pico-crystal a shot:25-gen2-summary-info right shot:26-gen2-summary-stats right shot:27-gen2-summary-moves right shot:41-gen2-summary-inspect"
+run "down right a y y y shot:06-pico-emerald right a shot:07-summary-info right shot:08-summary-stats right shot:09-summary-moves right shot:39-summary-inspect"
 run "down down a shot:10-pokedex down down down a shot:11-dex-entry"
 run "down down right a shot:33-trainer-red right shot:28-trainer-crystal right shot:12-trainer"
 run "down down down a shot:13-settings down shot:14-settings-writes a shot:15-enable-writes-dialog"

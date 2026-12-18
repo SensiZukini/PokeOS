@@ -44,7 +44,7 @@ there unless the owner asks.
 Status markers are updated as each lands; anything not marked done is not done.
 1. Automatic save history (vault snapshot before launch + after return) and
    Adventure Journal (diff of save digests → entries, Journal screen). — done (host-tested: test_journal, test_ui flow 14; device untested)
-2. Pokémon Inspector (Hidden Power, shiny, IV/DV judge). — pending
+2. Pokémon Inspector (Hidden Power, shiny, IV/DV judge). — done (test_inspect; formulas checked against pret)
 3. Sprites read at runtime from the owner's own Gen III ROM (no art in the
    repo): signature scan of front-pic/palette tables, LZ77, cache under
    $POKEOS_DATA/sprites. — pending

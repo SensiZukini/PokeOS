@@ -3,13 +3,15 @@
 #include <string.h>
 
 #include "app/app.h"
+#include "core/convert.h"
+#include "core/inspect.h"
 #include "data/gen1_data.h"
 #include "data/gen3_data.h"
 
 void summary_key(app_t *a, int k) {
     if (k == KEY_B || k == KEY_MENU) app_pop(a);
-    else if (k == KEY_RIGHT || k == KEY_R) a->summary_page = (a->summary_page + 1) % 3;
-    else if (k == KEY_LEFT || k == KEY_L) a->summary_page = (a->summary_page + 2) % 3;
+    else if (k == KEY_RIGHT || k == KEY_R) a->summary_page = (a->summary_page + 1) % 4;
+    else if (k == KEY_LEFT || k == KEY_L) a->summary_page = (a->summary_page + 3) % 4;
 }
 
 static void kv(app_t *a, int y, const char *k, const char *v) {
@@ -17,11 +19,37 @@ static void kv(app_t *a, int y, const char *k, const char *v) {
     font_draw_fit(a->ui.fb, &font_small, 86, y, FB_W - 100, v, a->ui.th->text);
 }
 
+/* Inspector rows shared by all generations. */
+static void kv_hp(app_t *a, int y, int type, int power) {
+    char l[48];
+    snprintf(l, sizeof l, "%s · power %d", a->cfg.japanese_names ? gen3_type_name_ja[type] : gen3_type_name_en[type], power);
+    kv(a, y, "Hidden Pwr", l);
+}
+
+/* Gen I/II: DVs, Hidden Power and shininess (as Gold/Silver/Crystal see them). */
+static int legacy_inspect(app_t *a, int y, const uint8_t dv[5], const uint16_t stat_exp[5], bool gen1) {
+    char l[96];
+    snprintf(l, sizeof l, "Atk %d · Def %d", dv[1], dv[2]);
+    kv(a, y, "DVs", l);
+    snprintf(l, sizeof l, "Spe %d · Spc %d", dv[3], dv[4]);
+    kv(a, y + 14, "", l);
+    snprintf(l, sizeof l, "%d · total %d/75", dv[0], dv[0] + dv[1] + dv[2] + dv[3] + dv[4]);
+    kv(a, y + 28, "HP DV", l);
+    int pw, ty = inspect_hp_gen2(dv, &pw);
+    kv_hp(a, y + 42, ty, pw);
+    bool sh = inspect_gen2_shiny(dv);
+    kv(a, y + 56, gen1 ? "In G/S/C" : "Shiny", gen1 ? (sh ? "Shiny ★" : "Not shiny") : (sh ? "Yes ★" : "No"));
+    unsigned long se = 0;
+    for (int i = 0; i < 5; i++) se += stat_exp[i];
+    snprintf(l, sizeof l, "%lu / %lu", se, 5ul * 65535ul);
+    kv(a, y + 70, "Stat Exp", l);
+    return y + 84;
+}
 
 static void draw_tabs(app_t *a, int ty) {
-    static const char *tabs[] = {"Info", "Stats", "Moves"};
-    int tw = (FB_W - 12) / 3;
-    for (int i = 0; i < 3; i++) {
+    static const char *tabs[] = {"Info", "Stats", "Moves", "Inspect"};
+    int tw = (FB_W - 12) / 4;
+    for (int i = 0; i < 4; i++) {
         bool f = i == a->summary_page;
         fb_round(a->ui.fb, 6 + i * tw, ty, tw - 2, 16, 4, f ? a->ui.th->accent : a->ui.th->panel_alt);
         font_draw_center(a->ui.fb, &font_small, 6 + i * tw, ty + 2, tw - 2, tabs[i], f ? a->ui.th->text_on_accent : a->ui.th->text_dim);
@@ -115,6 +143,10 @@ static void summary_draw_gen2(app_t *a) {
         uint32_t next = p->level < 100 ? gen3_exp_for_level(gr, p->level + 1) : p->exp;
         snprintf(l, sizeof l, "Next Lv: %u EXP", (unsigned)(next > p->exp ? next - p->exp : 0));
         font_draw_fit(ui->fb, &font_small, 14, y, 128, l, t->text_dim);
+    } else if (a->summary_page == 3) {
+        int yy = legacy_inspect(a, y, p->dv, p->stat_exp, false);
+        snprintf(l, sizeof l, "%s", p->pokerus ? ((p->pokerus & 0x0F) ? "Infected" : "Cured (immune)") : "Never had it");
+        kv(a, yy, "Pokérus", l);
     } else {
         for (int i = 0; i < 4; i++) {
             int yy = y + i * 26;
@@ -204,6 +236,9 @@ static void summary_draw_gen1(app_t *a) {
         uint32_t next = p->level < 100 ? gen3_exp_for_level(gr, p->level + 1) : p->exp;
         snprintf(l, sizeof l, "Next Lv: %u EXP", (unsigned)(next > p->exp ? next - p->exp : 0));
         font_draw_fit(ui->fb, &font_small, 14, y, 128, l, t->text_dim);
+    } else if (a->summary_page == 3) {
+        int yy = legacy_inspect(a, y, p->dv, p->stat_exp, true);
+        kv(a, yy, "G/S/C item", ui_item_name(2, pk_capsule_item_from_catch_rate(p->catch_rate)));
     } else {
         for (int i = 0; i < 4; i++) {
             int yy = y + i * 26;
@@ -308,6 +343,28 @@ void summary_draw(app_t *a) {
         uint32_t next = p->level < 100 ? gen3_exp_for_level(gr, p->level + 1) : p->exp;
         snprintf(l, sizeof l, "Next Lv: %u EXP", (unsigned)(next > p->exp ? next - p->exp : 0));
         font_draw_fit(ui->fb, &font_small, 14, y, 128, l, t->text_dim);
+    } else if (a->summary_page == 3) {
+        static const char *sn[] = {"HP", "Atk", "Def", "Spe", "SpA", "SpD"};
+        int tot = 0, best = 0, evs = 0;
+        for (int s2 = 0; s2 < 6; s2++) { tot += p->ivs[s2]; evs += p->evs[s2]; if (p->ivs[s2] > best) best = p->ivs[s2]; }
+        snprintf(l, sizeof l, "%d / 186", tot);
+        kv(a, y, "IV total", l);
+        kv(a, y + 14, "Overall", inspect_iv_judge(tot));
+        l[0] = 0;
+        for (int s2 = 0; s2 < 6; s2++)
+            if (p->ivs[s2] == best) snprintf(l + strlen(l), sizeof l - strlen(l), "%s%s", l[0] ? ", " : "", sn[s2]);
+        snprintf(l + strlen(l), sizeof l - strlen(l), " %d, %s", best, inspect_iv_stat_word(best));
+        kv(a, y + 28, "Best IV", l);
+        int pw, ty2 = inspect_hp_gen3(p->ivs, &pw);
+        kv_hp(a, y + 42, ty2, pw);
+        snprintf(l, sizeof l, "%d / 510 (%d left)", evs, evs < 510 ? 510 - evs : 0);
+        kv(a, y + 56, "EVs", l);
+        unsigned sv = inspect_gen3_shiny_value(p->pid, p->otid);
+        if (sv < 8) snprintf(l, sizeof l, "Yes ★ (value %u)", sv);
+        else snprintf(l, sizeof l, "No (value %u)", sv);
+        kv(a, y + 70, "Shiny", l);
+        snprintf(l, sizeof l, "%08X", (unsigned)p->pid);
+        kv(a, y + 84, "PID", l);
     } else {
         for (int i = 0; i < 4; i++) {
             int yy = y + i * 26;
