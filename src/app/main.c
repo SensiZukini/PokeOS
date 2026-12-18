@@ -59,8 +59,9 @@ int main(int argc, char **argv) {
     while (!app.quit && !app.launch_rom[0]) {
         app_tick(&app, plat_ticks());
         if (app.dirty) { app_draw(&app); plat_present(&app.fb); }
-        int k = plat_wait_key(app.toast[0] ? 100 : 1000);
+        int k = plat_wait_key(app.toast[0] || app.anim ? 100 : 1000);
         if (k != KEY_NONE) app_key(&app, k);
+        else if (app.anim) app.dirty = true;
         else if (app.ui.clock[0] || app.ui.battery_pct >= 0) app.dirty = app.dirty || (plat_ticks() / 1000) % 30 == 0;
     }
     int rc = 0;

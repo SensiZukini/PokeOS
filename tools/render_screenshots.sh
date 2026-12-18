@@ -27,6 +27,9 @@ run() {
     POKEOS_DATA="$DEMO/data" POKEOS_ROMS="$DEMO/roms" HOME="$DEMO/home" POKEOS_SHOTDIR="$OUT" \
     POKEOS_FAKE_BATTERY=76 POKEOS_HIDE_CLOCK=1 POKEOS_SCRIPT="$1" "$ROOT/build/host/pokeos-headless"
 }
+# Pokémon Buddy first, so the Home screenshots show it.
+run "right a shot:46-buddy-choose a"
+run "right a shot:47-buddy a shot:48-buddy-feed b right a shot:49-buddy-play left shot:50-buddy-play-result"
 run "shot:01-home down shot:02-home-focus a shot:03-adventures x shot:04-game-details"
 run "down right a shot:05-pico-home y shot:29-pico-red a shot:30-gen1-summary-info right shot:31-gen1-summary-stats right shot:32-gen1-summary-moves right shot:40-gen1-summary-inspect"
 run "down right a y y shot:24-pico-crystal a shot:25-gen2-summary-info right shot:26-gen2-summary-stats right shot:27-gen2-summary-moves right shot:41-gen2-summary-inspect"

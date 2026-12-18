@@ -157,6 +157,7 @@ static void enter(app_t *a, int s) {
     case SCR_VAULT: vault_enter(a); break;
     case SCR_JOURNAL: journal_enter(a); break;
     case SCR_EVENTS: events_enter(a); break;
+    case SCR_BUDDY: buddy_enter(a); break;
     default: break;
     }
 }
@@ -168,6 +169,7 @@ void app_push(app_t *a, int s) {
 }
 
 void app_pop(app_t *a) {
+    if (a->stack[a->depth - 1] == SCR_BUDDY) buddy_leave(a);
     if (a->depth > 1) a->depth--;
     int s = a->stack[a->depth - 1];
     if (s == SCR_HOME) home_enter(a);
@@ -188,6 +190,7 @@ void app_key(app_t *a, int k) {
             else if (act == DLG_RESTORE) vault_dialog_result(a, act, ok);
             else if (act == DLG_EVENT) events_dialog_result(a, act, ok);
             else if (act == DLG_TRADE) summary_dialog_result(a, act, ok);
+            else if (act == DLG_BUDDY) buddy_dialog_result(a, act, ok);
         }
         return;
     }
@@ -205,6 +208,7 @@ void app_key(app_t *a, int k) {
     case SCR_VAULT: vault_key(a, k); break;
     case SCR_JOURNAL: journal_key(a, k); break;
     case SCR_EVENTS: events_key(a, k); break;
+    case SCR_BUDDY: buddy_key(a, k); break;
     }
 }
 
@@ -233,6 +237,7 @@ void app_draw(app_t *a) {
     else a->ui.clock[0] = 0;
     a->ui.battery_pct = plat_battery(&a->ui.charging);
     a->ui.th = theme_get(a->cfg.theme);
+    a->anim = false;
     switch (a->stack[a->depth - 1]) {
     case SCR_HOME: home_draw(a); break;
     case SCR_WORLDS: worlds_draw(a); break;
@@ -247,6 +252,7 @@ void app_draw(app_t *a) {
     case SCR_VAULT: vault_draw(a); break;
     case SCR_JOURNAL: journal_draw(a); break;
     case SCR_EVENTS: events_draw(a); break;
+    case SCR_BUDDY: buddy_draw(a); break;
     }
     if (a->dlg_open) draw_dialog(a);
     if (a->toast[0]) ui_toast(&a->ui, a->toast, a->toast_err);

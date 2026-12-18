@@ -132,8 +132,25 @@ void app_after_play(app_t *a) {
     char title[64];
     int n = journal_finish(a->data_root, (long long)time(NULL), title, sizeof title);
     if (n > 0) {
-        char m[120];
+        char m[160];
         snprintf(m, sizeof m, "Journal updated: %s", title);
+        /* The buddy shares the adventure: minutes played and highlights. */
+        buddy_t *b = app_buddy(a);
+        journal_session_t *js = b->active ? malloc(sizeof *js) : NULL;
+        if (js && journal_read(a->data_root, js, 1) == 1) {
+            int minutes = 0, hl = 0;
+            for (int i = 0; i < js->nev; i++) {
+                if (js->ev[i].type == JEV_PLAYTIME) minutes += js->ev[i].a;
+                else if (js->ev[i].type == JEV_NEW_MON || js->ev[i].type == JEV_EVOLVED ||
+                         js->ev[i].type == JEV_LEVEL_UP || js->ev[i].type == JEV_BADGES) hl++;
+            }
+            if (buddy_adventure(b, minutes, hl) > 0) {
+                app_buddy_save(a);
+                size_t ml = strlen(m);
+                snprintf(m + ml, sizeof m - ml, ". %s enjoyed it!", ui_species_name(a, b->species));
+            }
+        }
+        free(js);
         app_toast(a, m, false);
     } else if (n < 0) {
         pk_log("journal: could not record the last session");

@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #include "app/input.h"
+#include "core/buddy.h"
 #include "core/config.h"
 #include "core/gen1.h"
 #include "core/gen2.h"
@@ -18,7 +19,7 @@
 
 enum {
     SCR_HOME, SCR_WORLDS, SCR_GAMEINFO, SCR_PICO, SCR_SUMMARY, SCR_DEX, SCR_DEXENTRY,
-    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_VAULT, SCR_JOURNAL, SCR_EVENTS, SCR_COUNT
+    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_VAULT, SCR_JOURNAL, SCR_EVENTS, SCR_BUDDY, SCR_COUNT
 };
 
 /* A Pokémon prepared for display (from a save slot or a HOME record). */
@@ -80,6 +81,9 @@ typedef struct app {
     bool pico_reload;        /* PICO HOME cells changed elsewhere */
     int events_game;         /* library index for the Event Pokémon screen */
     int sprites_tried_count; /* library size when a build last failed */
+    buddy_t buddy;           /* Pokémon Buddy (data/buddy.ini) */
+    bool buddy_loaded;
+    bool anim;               /* current screen wants periodic redraws */
 } app_t;
 
 /* Loads the sprite cache, building it from a Gen III ROM in the library if
@@ -118,6 +122,12 @@ void vault_dialog_result(app_t *a, int action, bool ok);
 void journal_enter(app_t *a); void journal_key(app_t *a, int k); void journal_draw(app_t *a);
 void events_enter(app_t *a); void events_key(app_t *a, int k); void events_draw(app_t *a);
 void events_dialog_result(app_t *a, int action, bool ok);
+void buddy_enter(app_t *a); void buddy_key(app_t *a, int k); void buddy_draw(app_t *a);
+void buddy_leave(app_t *a);
+void buddy_dialog_result(app_t *a, int action, bool ok);
+/* Loads data/buddy.ini once and applies the time passed (if the clock is set). */
+buddy_t *app_buddy(app_t *a);
+void app_buddy_save(app_t *a);
 /* Event unlocks offered for a library game (needs a save and write support). */
 #include "core/events.h"
 int app_game_events(const lib_game_t *g, const ev_def_t **out, int max);
@@ -145,6 +155,6 @@ const char *ui_ability_name(const app_t *a, int ability);
 const char *ui_nature_name(const app_t *a, int nature);
 
 /* Dialog action ids */
-enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES, DLG_RESTORE, DLG_EVENT, DLG_TRADE };
+enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES, DLG_RESTORE, DLG_EVENT, DLG_TRADE, DLG_BUDDY };
 
 #endif

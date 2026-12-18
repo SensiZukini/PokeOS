@@ -508,5 +508,64 @@ int main(void) {
         app_draw(&app);
         app_shutdown(&app); plat_quit();
     }
+    /* 19. Pokémon Buddy: choose from stored Pokémon, pet, feed, play, change */
+    {
+        char bp[700];
+        snprintf(bp, sizeof bp, "%s/buddy.ini", data);
+        remove(bp);
+        run("right a");
+        CHECK_EQ(app.stack[app.depth - 1], SCR_BUDDY);
+        CHECK(!app.buddy.active);
+        app_draw(&app);                          /* choose list */
+        app_key(&app, KEY_A);
+        CHECK(app.buddy.active);
+        CHECK(dex_stored(app.buddy.species) > 0);
+        CHECK(strstr(app.toast, "is your buddy now") != NULL);
+        CHECK(pk_file_exists(bp));
+        int first = app.buddy.species;
+        app_key(&app, KEY_RIGHT); app_key(&app, KEY_RIGHT);   /* Pet */
+        app_key(&app, KEY_A);
+        CHECK(strstr(app.toast, "looks very pleased") != NULL);
+        CHECK_EQ(app.buddy.pets, 1);
+        app_key(&app, KEY_A);
+        CHECK(strstr(app.toast, "still happy") != NULL);
+        app_key(&app, KEY_LEFT); app_key(&app, KEY_LEFT);     /* Feed */
+        app.buddy.fullness = 40;
+        app_key(&app, KEY_A);
+        app_draw(&app);                          /* berry picker */
+        app_key(&app, KEY_A);                    /* Oran Berry */
+        CHECK_EQ(app.buddy.fullness, 70);
+        CHECK(strstr(app.toast, "Oran Berry") != NULL);
+        app_key(&app, KEY_RIGHT);                /* Play */
+        app_key(&app, KEY_A);
+        app_draw(&app);
+        app_key(&app, KEY_LEFT);
+        CHECK_EQ(app.buddy.games, 1);
+        app_draw(&app);                          /* result */
+        app_key(&app, KEY_B);
+        app_key(&app, KEY_RIGHT); app_key(&app, KEY_RIGHT);   /* Sleep */
+        app_key(&app, KEY_A);
+        CHECK(app.buddy.asleep);
+        app_key(&app, KEY_LEFT); app_key(&app, KEY_LEFT); app_key(&app, KEY_LEFT);
+        app_key(&app, KEY_A);                    /* Feed while asleep: refused */
+        CHECK(strstr(app.toast, "asleep") != NULL);
+        app_draw(&app);
+        app_key(&app, KEY_B);                    /* back to Home: saved */
+        CHECK_EQ(app.stack[app.depth - 1], SCR_HOME);
+        app_draw(&app);
+        app_shutdown(&app); plat_quit();
+        buddy_t b;
+        CHECK_EQ(buddy_load(&b, bp), 0);
+        CHECK_EQ(b.species, first);
+        CHECK(b.asleep);
+        CHECK_EQ(b.berries, 1);
+        run("right a x down a");                 /* change buddy: confirm dialog */
+        CHECK(app.dlg_open);
+        app_key(&app, KEY_A);
+        CHECK(app.buddy.active);
+        CHECK(app.buddy.species != first);
+        CHECK_EQ(app.buddy.pets, 0);
+        app_shutdown(&app); plat_quit();
+    }
     return t_report("test_ui");
 }

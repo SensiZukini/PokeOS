@@ -5,7 +5,7 @@
 #include "app/app.h"
 #include "data/gen3_data.h"
 
-enum { H_CONTINUE, H_WORLDS, H_PICO, H_DEX, H_TRAINER, H_SETTINGS, H_JOURNAL, H_COUNT };
+enum { H_CONTINUE, H_WORLDS, H_PICO, H_DEX, H_TRAINER, H_SETTINGS, H_JOURNAL, H_COUNT, H_BUDDY = H_COUNT };
 static int sel;
 static int last_idx = -1;
 
@@ -19,20 +19,28 @@ static void find_last(app_t *a) {
 void home_enter(app_t *a) {
     if (a->depth == 1 && a->stack[0] == SCR_HOME && !a->home_visited) { sel = 0; a->home_visited = true; }
     find_last(a);
+    app_buddy(a);
 }
 
 void home_key(app_t *a, int k) {
     /* layout: row0 = continue (full width), then 2 columns x 3 rows */
+    /* row 0: Continue | Buddy; columns line up with Adventures | PICO HOME */
     if (k == KEY_UP) {
-        if (sel == H_CONTINUE) sel = H_SETTINGS + (sel % 2);
-        else if (sel <= H_PICO) sel = H_CONTINUE;
+        if (sel == H_CONTINUE) sel = H_SETTINGS;
+        else if (sel == H_BUDDY) sel = H_JOURNAL;
+        else if (sel == H_WORLDS) sel = H_CONTINUE;
+        else if (sel == H_PICO) sel = H_BUDDY;
         else sel -= 2;
     } else if (k == KEY_DOWN) {
         if (sel == H_CONTINUE) sel = H_WORLDS;
-        else if (sel >= H_SETTINGS) sel = H_CONTINUE;
+        else if (sel == H_BUDDY) sel = H_PICO;
+        else if (sel == H_SETTINGS) sel = H_CONTINUE;
+        else if (sel == H_JOURNAL) sel = H_BUDDY;
         else sel += 2;
     } else if (k == KEY_LEFT || k == KEY_RIGHT) {
-        if (sel != H_CONTINUE) sel = ((sel - 1) ^ 1) + 1;
+        if (sel == H_CONTINUE) sel = H_BUDDY;
+        else if (sel == H_BUDDY) sel = H_CONTINUE;
+        else sel = ((sel - 1) ^ 1) + 1;
     } else if (k == KEY_A) {
         switch (sel) {
         case H_CONTINUE:
@@ -45,6 +53,7 @@ void home_key(app_t *a, int k) {
         case H_TRAINER: app_push(a, SCR_TRAINER); break;
         case H_JOURNAL: app_push(a, SCR_JOURNAL); break;
         case H_SETTINGS: app_push(a, SCR_SETTINGS); break;
+        case H_BUDDY: app_push(a, SCR_BUDDY); break;
         }
     }
 }
@@ -79,7 +88,7 @@ void home_draw(app_t *a) {
     ui_header(ui, "PokéOS");
 
     /* Continue card */
-    int x = 8, y = CONTENT_Y + 6, w = FB_W - 16, h = 54;
+    int x = 8, y = CONTENT_Y + 6, w = FB_W - 16 - 74, h = 54;
     bool f = sel == H_CONTINUE;
     fb_round(ui->fb, x + 1, y + 2, w, h, 8, t->shadow);
     fb_vgrad(ui->fb, x, y, w, h, f ? t->focus : t->panel, f ? t->accent_dark : t->panel_alt);
@@ -98,10 +107,37 @@ void home_draw(app_t *a) {
     } else {
         int n = a->lib ? a->lib->count : 0;
         font_draw(ui->fb, &font_small, x + 10, y + 6, "WELCOME, TRAINER", f ? t->text_on_accent : t->accent);
-        font_draw_fit(ui->fb, &font_body, x + 10, y + 18, w - 20, n ? "Choose an adventure" : "No games found yet", fg);
+        font_draw_fit(ui->fb, &font_body, x + 10, y + 18, w - 20, n ? "Pick a game" : "No games found yet", fg);
         if (n) snprintf(line, sizeof line, "%d game%s ready to play", n, n == 1 ? "" : "s");
         else snprintf(line, sizeof line, "See About: Adding games");
         font_draw_fit(ui->fb, &font_small, x + 10, y + 36, w - 20, line, f ? t->text_on_accent : t->text_dim);
+    }
+
+    /* Buddy card */
+    {
+        int bx = x + w + 6, bw = 68;
+        bool bf = sel == H_BUDDY;
+        const buddy_t *b = &a->buddy;
+        fb_round(ui->fb, bx + 1, y + 2, bw, h, 8, t->shadow);
+        fb_vgrad(ui->fb, bx, y, bw, h, bf ? t->focus : t->panel, bf ? t->accent_dark : t->panel_alt);
+        fb_round_outline(ui->fb, bx, y, bw, h, 8, bf ? t->accent_dark : t->panel_alt);
+        uint16_t bfg = bf ? t->text_on_accent : t->text_dim;
+        if (b->active) {
+            const gen3_species_info_t *si = &gen3_species[gen3_national_to_internal[b->species]];
+            ui_sprite_t spr;
+            if (ui_sprite_for(b->species, false, 40, &spr)) ui_sprite_draw(ui, &spr, bx + 14, y + 2, 40, 38, b->asleep);
+            else ui_mon_token(ui, bx + 20, y + 6, 28, b->species, si->types[0], si->types[1], false, false, b->asleep);
+            buddy_mood_t md = buddy_mood(b);
+            const char *st = md == BMOOD_ASLEEP ? "Asleep" : md <= BMOOD_LONELY ? "Needs you" : "Buddy";
+            int tw = font_text_width(&font_small, st);
+            font_draw(ui->fb, &font_small, bx + (bw - tw) / 2, y + h - 14, st, md > BMOOD_ASLEEP && md <= BMOOD_LONELY && !bf ? t->bad : bfg);
+            if (md > BMOOD_ASLEEP && md <= BMOOD_LONELY) fb_circle(ui->fb, bx + bw - 9, y + 9, 4, t->bad);
+        } else {
+            fb_circle(ui->fb, bx + bw / 2, y + 20, 13, bf ? t->accent_dark : t->panel_alt);
+            font_draw(ui->fb, &font_body, bx + bw / 2 - 4, y + 12, "?", bf ? t->text_on_accent : t->text);
+            int tw = font_text_width(&font_small, "Buddy");
+            font_draw(ui->fb, &font_small, bx + (bw - tw) / 2, y + h - 14, "Buddy", bfg);
+        }
     }
 
     static const char *titles[] = {NULL, "Adventures", "PICO HOME", "Pokédex", "Trainer", "Settings", "Journal"};

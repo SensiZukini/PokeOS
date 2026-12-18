@@ -60,7 +60,11 @@ Status markers are updated as each lands; anything not marked done is not done.
 6. Living Dex tracker. — done (screen_dex.c: Y toggles Living Dex in the Pokédex once any save/HOME is readable;
    counts non-egg Pokémon in parties, PC boxes and PICO HOME; xN copies, Missing, X jumps to next missing;
    entry shows "Stored: <game> · Box N (+k)"; test_ui flow 18; screenshots 44/45)
-7. Pokémon buddy companion (Tamagotchi-style). — pending
+7. Pokémon buddy companion (Tamagotchi-style). — done (core/buddy.c + screen_buddy.c; Home card next
+   to Continue; buddy chosen from the player's own stored species; Food/Joy/Energy decay with real
+   time (paused when the clock is not set), Feed (4 berries), Play "Which hand?", Pet (10 min
+   cooldown), Sleep/Wake; friendship grows with care and with game sessions via the Journal;
+   state in <data>/buddy.ini, never in a game save; test_buddy 108, test_ui flow 19)
 
 ## Exact next tasks
 0. Owner re-test of the image with emulator cores: launch a GB, GBC and GBA
