@@ -10,6 +10,8 @@
 #include "core/gen2_synth.h"
 #include "core/gen3_synth.h"
 #include "core/sprites_synth.h"
+#include "core/events.h"
+#include "core/config.h"
 #include "core/journal.h"
 #include "core/library.h"
 #include "core/vault.h"
@@ -419,6 +421,39 @@ int main(void) {
         run("down down a");                      /* second start loads the cache */
         CHECK(app.sprites != NULL);
         app_shutdown(&app); plat_quit();
+    }
+
+    /* 16. Event Pokémon: writes off → refused, save unchanged; on → Aurora Ticket unlocked */
+    {
+        char cfgp[700];
+        snprintf(cfgp, sizeof cfgp, "%s/config.ini", data);
+        pk_config_t c;
+        config_load(&c, cfgp);
+        c.experimental_writes = false;
+        config_save(&c, cfgp);
+        uint8_t s1[20], s2[20];
+        pk_file_sha1(sp, s1);
+        run("down a down down y down down a");
+        CHECK_EQ(app.stack[app.depth - 1], SCR_EVENTS);
+        CHECK(app.toast_err && strstr(app.toast, "Save writes") != NULL);
+        pk_file_sha1(sp, s2);
+        CHECK(memcmp(s1, s2, 20) == 0);
+        app_shutdown(&app); plat_quit();
+        config_load(&c, cfgp);
+        c.experimental_writes = true;
+        config_save(&c, cfgp);
+        run("down a down down y down down a a");
+        CHECK(strstr(app.toast, "Aurora Ticket added") != NULL);
+        app_shutdown(&app); plat_quit();
+        uint8_t *b; size_t n; char err[160];
+        gen3_save_t *sv = malloc(sizeof *sv);
+        CHECK_EQ(pk_read_file(sp, &b, &n, 1 << 20), 0);
+        CHECK_EQ(gen3_save_load(sv, b, n, GEN3_GAME_E, err, sizeof err), 0);
+        CHECK_EQ(ev_status_gen3(sv, ev_find("e.aurora_ticket")), EV_UNLOCKED);
+        CHECK_EQ(ev_status_gen3(sv, ev_find("e.old_sea_map")), EV_READY);
+        gen3_save_free(sv);
+        free(sv);
+        free(b);
     }
     return t_report("test_ui");
 }

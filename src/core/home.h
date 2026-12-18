@@ -49,7 +49,7 @@ typedef struct {
     char slot[HOME_BOX_SLOTS][HOME_UUID_LEN + 1];  /* "" = empty */
 } home_box_t;
 
-typedef struct {
+typedef struct home {
     char root[512];
     int nboxes;
     home_box_t *boxes;
@@ -112,6 +112,10 @@ int home_withdraw_gen3(home_t *h, const char *uuid, const char *save_path, gen3_
 /* Move inside HOME (no save involved). */
 int home_move(home_t *h, int from_box, int from_slot, int to_box, int to_slot);
 
+/* Replaces a save with img through the same journaled path as transfers:
+ * backup → journal → atomic write → SHA-1 verify; recovery restores the
+ * backup if interrupted mid-write. The caller has already verified img. */
+int home_patch_save(home_t *h, const char *save_path, const uint8_t *img, size_t len, const char *what);
 /* Runs journal recovery (also called by home_open). */
 int home_recover(home_t *h);
 

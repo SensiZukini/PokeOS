@@ -234,6 +234,54 @@ static bool checksum_any_len(const uint8_t *sec, uint16_t want, uint16_t *len_ou
     return true;
 }
 
+/* sizeof(struct SaveBlock1) per game (pret, agbcc build). */
+size_t gen3_sb1_len(gen3_game_t g) {
+    return g == GEN3_GAME_E ? 0x3D88 : g == GEN3_GAME_FRLG ? 0x3D68 : g == GEN3_GAME_RS ? 0x3AC0 : 0;
+}
+
+static size_t sb1_chunk_len(gen3_game_t g, int id) {
+    size_t total = gen3_sb1_len(g), off = (size_t)(id - 1) * GEN3_SECTOR_DATA;
+    if (id < 1 || id > 4 || total <= off) return 0;
+    return total - off < GEN3_SECTOR_DATA ? total - off : GEN3_SECTOR_DATA;
+}
+
+static size_t flags_off(gen3_game_t g) { return g == GEN3_GAME_E ? 0x1270 : g == GEN3_GAME_FRLG ? 0xEE0 : 0x1220; }
+static size_t keys_off(gen3_game_t g) { return g == GEN3_GAME_E ? 0x5D8 : g == GEN3_GAME_FRLG ? 0x3B8 : 0x5B0; }
+static int keys_count(gen3_game_t g) { return g == GEN3_GAME_RS ? 20 : 30; }
+
+bool gen3_flag_get(const gen3_save_t *sv, int flag) {
+    if (sv->game == GEN3_GAME_UNKNOWN || flag < 0 || flag >= 0x900) return false;
+    return (sv->sb1[flags_off(sv->game) + flag / 8] >> (flag % 8)) & 1;
+}
+
+void gen3_flag_set(gen3_save_t *sv, int flag) {
+    if (sv->game == GEN3_GAME_UNKNOWN || flag < 0 || flag >= 0x900) return;
+    sv->sb1[flags_off(sv->game) + flag / 8] |= (uint8_t)(1 << (flag % 8));
+}
+
+bool gen3_has_key_item(const gen3_save_t *sv, uint16_t item) {
+    if (sv->game == GEN3_GAME_UNKNOWN) return false;
+    const uint8_t *p = sv->sb1 + keys_off(sv->game);
+    uint16_t k = (uint16_t)sv->security_key;
+    for (int i = 0; i < keys_count(sv->game); i++)
+        if (rd16(p + i * 4) == item && (uint16_t)(rd16(p + i * 4 + 2) ^ k) > 0) return true;
+    return false;
+}
+
+int gen3_add_key_item(gen3_save_t *sv, uint16_t item) {
+    if (sv->game == GEN3_GAME_UNKNOWN) return -1;
+    if (gen3_has_key_item(sv, item)) return 0;
+    uint8_t *p = sv->sb1 + keys_off(sv->game);
+    uint16_t k = (uint16_t)sv->security_key;
+    for (int i = 0; i < keys_count(sv->game); i++) {
+        if (rd16(p + i * 4) != 0) continue;
+        wr16(p + i * 4, item);
+        wr16(p + i * 4 + 2, (uint16_t)(1 ^ k));
+        return 0;
+    }
+    return -1;
+}
+
 static void inspect_slot(const uint8_t *slot, gen3_slot_info_t *si) {
     memset(si, 0, sizeof *si);
     for (int i = 0; i < GEN3_SECTORS; i++) si->sector_for_id[i] = -1;
@@ -357,6 +405,9 @@ int gen3_save_load(gen3_save_t *sv, const uint8_t *buf, size_t len, gen3_game_t 
         sv->party_count = s1[pc] <= 6 ? s1[pc] : 0;
         for (int i = 0; i < sv->party_count; i++) memcpy(sv->party[i], s1 + po + i * GEN3_PK3_PARTY_SIZE, GEN3_PK3_PARTY_SIZE);
     }
+    if (g != GEN3_GAME_UNKNOWN)
+        for (int id = 1; id <= 4; id++) memcpy(sv->sb1 + (id - 1) * GEN3_SECTOR_DATA, SEC(id), sb1_chunk_len(g, id));
+    memcpy(sv->sb1_orig, sv->sb1, sizeof sv->sb1);
     for (int id = 5; id <= 13; id++)
         memcpy(sv->storage + (id - 5) * GEN3_SECTOR_DATA, SEC(id), storage_chunk_len(id));
     memcpy(sv->storage_orig, sv->storage, GEN3_STORAGE_SIZE);
@@ -414,6 +465,7 @@ int gen3_save_build(const gen3_save_t *sv, uint8_t **out, size_t *out_len, char 
     uint32_t counter = si->counter + 1;
     const uint8_t *src = sv->data + sv->active_slot * GEN3_SLOT_SIZE;
     uint8_t *dst = img + dst_slot * GEN3_SLOT_SIZE;
+    bool sb1_dirty = memcmp(sv->sb1, sv->sb1_orig, sizeof sv->sb1) != 0;
     for (int id = 0; id < GEN3_SECTORS; id++) {
         int pos = si->sector_for_id[id];
         uint8_t *d = dst + pos * GEN3_SECTOR_SIZE;
@@ -422,6 +474,12 @@ int gen3_save_build(const gen3_save_t *sv, uint8_t **out, size_t *out_len, char 
         if (exact) {
             memcpy(d, sv->storage + (id - 5) * GEN3_SECTOR_DATA, exact);
             wr16(d + 0xFF6, gen3_sector_checksum(d, exact));
+        }
+        size_t sb1 = sb1_dirty ? sb1_chunk_len(sv->game, id) : 0;
+        if (sb1) {
+            memcpy(d, sv->sb1 + (id - 1) * GEN3_SECTOR_DATA, sb1);
+            memset(d + sb1, 0, GEN3_SECTOR_DATA - sb1);
+            wr16(d + 0xFF6, gen3_sector_checksum(d, sb1));
         }
         wr32(d + 0xFFC, counter);
     }
@@ -435,6 +493,7 @@ int gen3_save_build(const gen3_save_t *sv, uint8_t **out, size_t *out_len, char 
     }
     int ok = chk.active_slot == dst_slot && chk.slots[dst_slot].counter == counter &&
              memcmp(chk.storage, sv->storage, GEN3_STORAGE_SIZE) == 0 &&
+             memcmp(chk.sb1, sv->sb1, sizeof sv->sb1) == 0 &&
              chk.tid == sv->tid && chk.sid == sv->sid && chk.party_count == sv->party_count &&
              memcmp(chk.party, sv->party, sizeof sv->party) == 0;
     /* the previously active slot must be byte-identical */

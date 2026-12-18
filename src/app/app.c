@@ -156,6 +156,7 @@ static void enter(app_t *a, int s) {
     case SCR_SETTINGS: settings_enter(a); break;
     case SCR_VAULT: vault_enter(a); break;
     case SCR_JOURNAL: journal_enter(a); break;
+    case SCR_EVENTS: events_enter(a); break;
     default: break;
     }
 }
@@ -185,6 +186,7 @@ void app_key(app_t *a, int k) {
             if (act == DLG_DEPOSIT || act == DLG_WITHDRAW) pico_dialog_result(a, act, ok);
             else if (act == DLG_ENABLE_WRITES) settings_dialog_result(a, act, ok);
             else if (act == DLG_RESTORE) vault_dialog_result(a, act, ok);
+            else if (act == DLG_EVENT) events_dialog_result(a, act, ok);
         }
         return;
     }
@@ -201,6 +203,7 @@ void app_key(app_t *a, int k) {
     case SCR_ABOUT: about_key(a, k); break;
     case SCR_VAULT: vault_key(a, k); break;
     case SCR_JOURNAL: journal_key(a, k); break;
+    case SCR_EVENTS: events_key(a, k); break;
     }
 }
 
@@ -242,6 +245,7 @@ void app_draw(app_t *a) {
     case SCR_ABOUT: about_draw(a); break;
     case SCR_VAULT: vault_draw(a); break;
     case SCR_JOURNAL: journal_draw(a); break;
+    case SCR_EVENTS: events_draw(a); break;
     }
     if (a->dlg_open) draw_dialog(a);
     if (a->toast[0]) ui_toast(&a->ui, a->toast, a->toast_err);

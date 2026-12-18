@@ -18,7 +18,7 @@
 
 enum {
     SCR_HOME, SCR_WORLDS, SCR_GAMEINFO, SCR_PICO, SCR_SUMMARY, SCR_DEX, SCR_DEXENTRY,
-    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_VAULT, SCR_JOURNAL, SCR_COUNT
+    SCR_TRAINER, SCR_SETTINGS, SCR_ABOUT, SCR_VAULT, SCR_JOURNAL, SCR_EVENTS, SCR_COUNT
 };
 
 /* A Pokémon prepared for display (from a save slot or a HOME record). */
@@ -77,6 +77,7 @@ typedef struct app {
     int gameinfo_index;
     bool home_visited;
     spr_set_t *sprites;      /* from the user's own Gen III ROM, or NULL */
+    int events_game;         /* library index for the Event Pokémon screen */
     int sprites_tried_count; /* library size when a build last failed */
 } app_t;
 
@@ -111,6 +112,11 @@ void about_key(app_t *a, int k); void about_draw(app_t *a);
 void vault_enter(app_t *a); void vault_key(app_t *a, int k); void vault_draw(app_t *a);
 void vault_dialog_result(app_t *a, int action, bool ok);
 void journal_enter(app_t *a); void journal_key(app_t *a, int k); void journal_draw(app_t *a);
+void events_enter(app_t *a); void events_key(app_t *a, int k); void events_draw(app_t *a);
+void events_dialog_result(app_t *a, int action, bool ok);
+/* Event unlocks offered for a library game (needs a save and write support). */
+#include "core/events.h"
+int app_game_events(const lib_game_t *g, const ev_def_t **out, int max);
 /* Called once after start-up: records the session that just ended. */
 void app_after_play(app_t *a);
 
@@ -135,6 +141,6 @@ const char *ui_ability_name(const app_t *a, int ability);
 const char *ui_nature_name(const app_t *a, int nature);
 
 /* Dialog action ids */
-enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES, DLG_RESTORE };
+enum { DLG_NONE, DLG_DEPOSIT, DLG_WITHDRAW, DLG_ENABLE_WRITES, DLG_RESTORE, DLG_EVENT };
 
 #endif

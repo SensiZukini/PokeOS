@@ -44,6 +44,8 @@ run "down down down a down a a b up up right a y y y x shot:16-deposit-confirm a
 # Gen I -> HOME -> Gen II (Time Capsule conversion); START picks the destination.
 run "down right a y x shot:34-gen1-deposit-confirm a y start right shot:35-home-gen1-record x shot:36-withdraw-converted a shot:37-withdraw-converted-done"
 run "down down down right a shot:38-journal"
+run "down a down down y shot:42-events-emerald"
+run "down a down y shot:43-events-crystal"
 run "down down down a down down down down a shot:21-save-backups down down a shot:22-backup-list a shot:23-restore-confirm"
 # The firmware PNG writer stores uncompressed deflate blocks (no zlib on
 # device); recompress for the repository when Pillow is available.

@@ -166,7 +166,7 @@ static void fill_summary(app_t *a, int i) {
 
 static bool writes_allowed(app_t *a, const lib_game_t *g) {
     if (!a->cfg.experimental_writes) {
-        app_toast(a, "Save writes are off. Turn on Settings › Save writes to transfer.", true);
+        app_toast(a, "Save writes are off. Turn on Save writes in Settings to transfer.", true);
         return false;
     }
     if (g->rom.entry->caps.write_boxes == CAP_UNSUPPORTED) {

@@ -52,7 +52,9 @@ Status markers are updated as each lands; anything not marked done is not done.
    (retail SHA-1s), table addresses equal to the .sym files, 411/411 species decoded;
    ROMs stay outside the repo. Device timing of the one-time cache build untested.)
 4. Event triggers via the games' own unlocks: Emerald/FRLG/RS tickets & ship
-   flags, Crystal GS Ball (offsets from pret). — pending
+   flags, Crystal GS Ball (offsets from pret). — done (src/core/events.c, Adventures › Y
+   Events; test_events 153 incl. power loss + torn write, test_ui flow 16. Synthetic saves
+   only: not yet confirmed in a real game that the ferry/receptionist reacts.)
 5. Link Trade Station with trade evolutions. — pending
 6. Living Dex tracker. — pending
 7. Pokémon buddy companion (Tamagotchi-style). — pending

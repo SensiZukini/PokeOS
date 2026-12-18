@@ -119,6 +119,9 @@ typedef struct {
     /* section 1 (party) */
     uint8_t party_count;
     uint8_t party[6][GEN3_PK3_PARTY_SIZE];
+    /* staged SaveBlock1 (sections 1..4): flags, bag, ... */
+    uint8_t sb1[4 * GEN3_SECTOR_DATA];
+    uint8_t sb1_orig[4 * GEN3_SECTOR_DATA];
     /* staged storage (sections 5..13) */
     uint8_t storage[GEN3_STORAGE_SIZE];
     uint8_t storage_orig[GEN3_STORAGE_SIZE];
@@ -137,11 +140,21 @@ int gen3_current_box(const gen3_save_t *sv);
 void gen3_trainer_name(const gen3_save_t *sv, char *out, size_t outlen);
 bool gen3_storage_dirty(const gen3_save_t *sv);
 
+/* SaveBlock1 helpers (offsets from pret: struct SaveBlock1.flags and
+ * bagPocket_KeyItems per game; key item quantities are XOR-ed with the low
+ * half of the security key in Emerald and FireRed/LeafGreen). */
+size_t gen3_sb1_len(gen3_game_t g);
+bool gen3_flag_get(const gen3_save_t *sv, int flag);
+void gen3_flag_set(gen3_save_t *sv, int flag);
+bool gen3_has_key_item(const gen3_save_t *sv, uint16_t item);
+int gen3_add_key_item(gen3_save_t *sv, uint16_t item);   /* -1 if the pocket is full */
+
 /* Builds the new save image: all 14 sections are written into the
  * INACTIVE slot with counter+1 (the same thing the game does), so the
  * previously active slot remains intact as an in-file fallback. Storage
- * sector checksums are recomputed over their exact lengths; every other
- * section is copied verbatim. Caller frees *out. */
+ * sector checksums are recomputed over their exact lengths; SaveBlock1
+ * sections are rewritten (exact lengths) only when sb1 was changed; every
+ * other section is copied verbatim. Caller frees *out. */
 int gen3_save_build(const gen3_save_t *sv, uint8_t **out, size_t *out_len, char *err, size_t errlen);
 
 uint16_t gen3_sector_checksum(const uint8_t *data, size_t len);

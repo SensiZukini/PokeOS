@@ -36,6 +36,17 @@ void worlds_enter(app_t *a) {
     skip_header(1);
 }
 
+static bool has_events(app_t *a, int g) {
+    const ev_def_t *e[8];
+    return g >= 0 && app_game_events(&a->lib->games[g], e, 8) > 0;
+}
+
+static void open_events(app_t *a, int g) {
+    if (!has_events(a, g)) return;
+    a->events_game = g;
+    app_push(a, SCR_EVENTS);
+}
+
 void worlds_key(app_t *a, int k) {
     if (k == KEY_B || k == KEY_MENU) { app_pop(a); return; }
     if (nrows == 0) return;
@@ -46,6 +57,7 @@ void worlds_key(app_t *a, int k) {
     if (g < 0) return;
     if (k == KEY_A) launch_game(a, g);
     else if (k == KEY_X) { a->gameinfo_index = g; app_push(a, SCR_GAMEINFO); }
+    else if (k == KEY_Y) open_events(a, g);
 }
 
 static const char *save_state(const lib_game_t *g) {
@@ -94,13 +106,15 @@ void worlds_draw(app_t *a) {
     }
     ui_scrollbar(ui, FB_W - 8, CONTENT_Y + 2, CONTENT_H - 4, list.top, list.visible, nrows);
     static const ui_hint_t h[] = {{BTN_A, "Play"}, {BTN_X, "Details"}, {BTN_B, "Back"}, {0, NULL}};
-    ui_footer(ui, h);
+    static const ui_hint_t he[] = {{BTN_A, "Play"}, {BTN_X, "Info"}, {BTN_Y, "Events"}, {BTN_B, "Back"}, {0, NULL}};
+    ui_footer(ui, has_events(a, rows[list.sel].game) ? he : h);
 }
 
 /* ---- Game details ---- */
 void gameinfo_key(app_t *a, int k) {
     if (k == KEY_B || k == KEY_MENU) app_pop(a);
     else if (k == KEY_A) launch_game(a, a->gameinfo_index);
+    else if (k == KEY_Y) open_events(a, a->gameinfo_index);
 }
 
 static void cap_line(app_t *a, int y, const char *name, pk_cap_status_t s) {
@@ -141,5 +155,6 @@ void gameinfo_draw(app_t *a) {
     cap_line(a, y + 61, "Pokédex progress", e->caps.read_dex);
     cap_line(a, y + 76, "PICO HOME transfers", e->caps.write_boxes);
     static const ui_hint_t h[] = {{BTN_A, "Play"}, {BTN_B, "Back"}, {0, NULL}};
-    ui_footer(ui, h);
+    static const ui_hint_t he[] = {{BTN_A, "Play"}, {BTN_Y, "Events"}, {BTN_B, "Back"}, {0, NULL}};
+    ui_footer(ui, has_events(a, a->gameinfo_index) ? he : h);
 }

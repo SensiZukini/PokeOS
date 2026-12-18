@@ -897,6 +897,74 @@ static int rollback_withdraw(home_t *h, const txn_journal_t *j) {
     return 0;
 }
 
+int home_patch_save(home_t *h, const char *save_path, const uint8_t *img, size_t len, const char *what) {
+    uint8_t pre[20], post[20];
+    char hex[41], jp[700], backup[700];
+    if (pk_file_sha1(save_path, pre) != 0) { seterr(h, "cannot read save"); return -1; }
+    long long need = 4LL * (long long)len;
+    long long fs1 = pk_free_space(h->root), fs2 = pk_free_space(save_path);
+    if ((fs1 >= 0 && fs1 < need) || (fs2 >= 0 && fs2 < need)) { seterr(h, "not enough free space"); return -1; }
+    pk_sha1(img, len, post);
+    txn_journal_t j;
+    journal_path(h, jp, sizeof jp);
+    if (txn_begin(&j, jp) != 0) { seterr(h, "cannot create journal"); return -1; }
+    txn_put(&j, "op", "patch");
+    txn_put(&j, "what", what ? what : "");
+    txn_put(&j, "save", save_path);
+    pk_hex(pre, 20, hex);
+    txn_put(&j, "save_pre_sha1", hex);
+    txn_put(&j, "phase", "BEGIN");
+    char label[128];
+    snprintf(label, sizeof label, "%s", strrchr(save_path, '/') ? strrchr(save_path, '/') + 1 : save_path);
+    if (vault_snapshot(h->root, label, save_path, VAULT_KEEP, backup, sizeof backup, NULL) != 0) {
+        seterr(h, "backup failed; nothing was changed");
+        txn_end(&j);
+        return -1;
+    }
+    txn_put(&j, "backup", backup);
+    txn_put(&j, "phase", "BACKUP_OK");
+    pk_hex(post, 20, hex);
+    txn_put(&j, "save_post_sha1", hex);
+    txn_put(&j, "phase", "SAVE_STAGED");
+    pk_fault_point("patch_after_stage");
+    if (write_and_verify(h, save_path, img, len, post) != 0) { home_recover(h); return -1; }
+    txn_put(&j, "phase", "SAVE_COMMITTED");
+    pk_fault_point("patch_after_commit");
+    txn_end(&j);
+    pk_log("HOME: patched %s (%s)", save_path, what ? what : "");
+    return 0;
+}
+
+/* An interrupted patch leaves the save either as it was, as intended, or
+ * torn; only the torn case needs the backup. */
+static int recover_patch(home_t *h, txn_journal_t *j) {
+    const char *save = txn_get(j, "save");
+    const char *pre_hex = txn_get(j, "save_pre_sha1"), *post_hex = txn_get(j, "save_post_sha1");
+    const char *backup = txn_get(j, "backup");
+    uint8_t cur[20];
+    char cur_hex[41] = "";
+    if (save && pk_file_sha1(save, cur) == 0) pk_hex(cur, 20, cur_hex);
+    bool ok = (pre_hex && strcmp(cur_hex, pre_hex) == 0) || (post_hex && strcmp(cur_hex, post_hex) == 0) ||
+              !txn_has_phase(j, "BACKUP_OK");
+    if (!ok) {
+        uint8_t bsha[20];
+        char bhex[41] = "";
+        if (backup && pk_file_sha1(backup, bsha) == 0) pk_hex(bsha, 20, bhex);
+        if (save && pre_hex && strcmp(bhex, pre_hex) == 0 && pk_copy_file(backup, save) == 0) {
+            pk_log("HOME: restored %s from backup %s", save, backup);
+        } else {
+            char jp[700];
+            journal_path(h, jp, sizeof jp);
+            seterr(h, "Unrecoverable save change: save does not match any known state and no valid backup. Journal kept at %s", jp);
+            h->needs_attention = true;
+            return -1;
+        }
+    }
+    txn_end(j);
+    h->recovered_txns++;
+    return 0;
+}
+
 int home_recover(home_t *h) {
     char jp[700];
     journal_path(h, jp, sizeof jp);
@@ -910,6 +978,7 @@ int home_recover(home_t *h) {
         return 0;
     }
     const char *op = txn_get(&j, "op");
+    if (op && strcmp(op, "patch") == 0) return recover_patch(h, &j);
     bool dep = op && strcmp(op, "deposit") == 0;
     bool wd = op && strcmp(op, "withdraw") == 0;
     if (!dep && !wd) { txn_end(&j); return 0; }

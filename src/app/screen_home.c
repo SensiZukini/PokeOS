@@ -100,7 +100,7 @@ void home_draw(app_t *a) {
         font_draw(ui->fb, &font_small, x + 10, y + 6, "WELCOME, TRAINER", f ? t->text_on_accent : t->accent);
         font_draw_fit(ui->fb, &font_body, x + 10, y + 18, w - 20, n ? "Choose an adventure" : "No games found yet", fg);
         if (n) snprintf(line, sizeof line, "%d game%s ready to play", n, n == 1 ? "" : "s");
-        else snprintf(line, sizeof line, "See About › Adding games");
+        else snprintf(line, sizeof line, "See About: Adding games");
         font_draw_fit(ui->fb, &font_small, x + 10, y + 36, w - 20, line, f ? t->text_on_accent : t->text_dim);
     }
 
