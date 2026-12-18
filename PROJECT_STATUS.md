@@ -40,6 +40,20 @@ there unless the owner asks.
 - Shinonome fonts for `tools/gen_font.py`: `apt-get download
   xfonts-shinonome` + `dpkg -x` into the scratchpad (see BUILD.md).
 
+## Feature batch requested by the owner on 2026-12-18 (in this order)
+Status markers are updated as each lands; anything not marked done is not done.
+1. Automatic save history (vault snapshot before launch + after return) and
+   Adventure Journal (diff of save digests → entries, Journal screen). — in progress
+2. Pokémon Inspector (Hidden Power, shiny, IV/DV judge). — pending
+3. Sprites read at runtime from the owner's own Gen III ROM (no art in the
+   repo): signature scan of front-pic/palette tables, LZ77, cache under
+   $POKEOS_DATA/sprites. — pending
+4. Event triggers via the games' own unlocks: Emerald/FRLG/RS tickets & ship
+   flags, Crystal GS Ball (offsets from pret). — pending
+5. Link Trade Station with trade evolutions. — pending
+6. Living Dex tracker. — pending
+7. Pokémon buddy companion (Tamagotchi-style). — pending
+
 ## Exact next tasks
 0. Owner re-test of the image with emulator cores: launch a GB, GBC and GBA
    game, play, save in-game, quit back to PokéOS, check the save shows the
