@@ -34,3 +34,9 @@ firmware/work/
 .DS_Store
 *.swp
 __pycache__/
+
+# PokeAPI sprites: copyright The Pokémon Company, built locally by tools/fetch_sprites.py
+assets/sprites/cache/
+assets/sprites/*.pak
+assets/sprites/*.part
+assets/sprites/manifest.txt

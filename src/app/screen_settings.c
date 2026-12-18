@@ -139,9 +139,9 @@ static const char *about_text[] = {
     "\"Game Boy Color\" or \"Game Boy\" folder on the SD card. PokéOS ships no games, BIOS or "
     "copyrighted artwork.",
     "POKÉMON PICTURES",
-    "When a Game Boy Advance Pokémon game is in your library, PokéOS reads the Pokémon pictures "
-    "from that file on this device and keeps a copy in PokeOS/sprites. Without one, coloured "
-    "type tokens are shown instead. Delete the folder to rebuild it.",
+    "Pokémon pictures come from a sprite pack built into this firmware (or a newer "
+    "PokeOS/sprites.pak on the SD card). Pictures that are missing are shown as coloured "
+    "type tokens instead.",
     "SAVE SAFETY",
     "Saves are read-only unless you turn on Save writes. Each transfer backs up the save into "
     "PokeOS/vault, journals every step and verifies the result. Interrupted transfers are "

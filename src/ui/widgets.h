@@ -33,18 +33,22 @@ void ui_button_glyph(ui_t *ui, int x, int y, ui_btn_t b);
 int ui_type_badge(ui_t *ui, int x, int y, int type, bool small);
 void ui_stat_bar(ui_t *ui, int x, int y, int w, int h, int value, int max, uint16_t color);
 void ui_pokeball(ui_t *ui, int cx, int cy, int r, uint16_t top, uint16_t bottom, uint16_t line);
-/* A 4bpp tiled sprite supplied at runtime (read from the user's own ROM). */
+/* A 4bpp tiled sprite supplied at runtime (from the sprite pack). */
 typedef struct {
     const uint8_t *tiles;   /* GBA 4bpp tiles, colour 0 transparent */
     int w, h;               /* multiples of 8 */
     uint16_t pal[16];       /* RGB565 */
+    bool fixed;             /* animation frame: keep the canvas, don't re-centre */
+    int nframes, delay_ms;  /* animation length / frame time (1 / 0 for stills) */
 } ui_sprite_t;
 /* Returns true and fills out when a sprite exists for the species; size is
- * the box it will be drawn into (lets the source pick icon vs. picture). */
-typedef bool (*ui_sprite_fn)(int national, bool shiny, int size, ui_sprite_t *out);
+ * the box it will be drawn into (lets the source pick icon vs. picture);
+ * frame >= 0 asks for that animation frame (falls back to the still). */
+typedef bool (*ui_sprite_fn)(int national, int form, bool shiny, int size, int frame, ui_sprite_t *out);
 void ui_set_sprite_source(ui_sprite_fn fn);
 bool ui_has_sprites(void);
 bool ui_sprite_for(int national, bool shiny, int size, ui_sprite_t *out);
+bool ui_sprite_anim(int national, int frame, int size, ui_sprite_t *out);
 /* Draws the sprite scaled down (never up) to fit w x h, centred. */
 void ui_sprite_draw(ui_t *ui, const ui_sprite_t *s, int x, int y, int w, int h, bool dim);
 /* Pokémon picture: the runtime sprite when available, otherwise a

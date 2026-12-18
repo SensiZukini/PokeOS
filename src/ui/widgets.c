@@ -107,7 +107,10 @@ static ui_sprite_fn g_sprite_fn;
 void ui_set_sprite_source(ui_sprite_fn fn) { g_sprite_fn = fn; }
 bool ui_has_sprites(void) { return g_sprite_fn != NULL; }
 bool ui_sprite_for(int national, bool shiny, int size, ui_sprite_t *out) {
-    return g_sprite_fn && g_sprite_fn(national, shiny, size, out);
+    return g_sprite_fn && g_sprite_fn(national, 0, shiny, size, -1, out);
+}
+bool ui_sprite_anim(int national, int frame, int size, ui_sprite_t *out) {
+    return g_sprite_fn && g_sprite_fn(national, 0, false, size, frame < 0 ? 0 : frame, out);
 }
 
 static int spr_index(const ui_sprite_t *s, int x, int y) {
@@ -128,6 +131,7 @@ void ui_sprite_draw(ui_t *ui, const ui_sprite_t *s, int x, int y, int w, int h, 
                 if (yy > y1) y1 = yy;
             }
     if (x1 < 0) return;
+    if (s->fixed) { x0 = 0; y0 = 0; x1 = s->w - 1; y1 = s->h - 1; }
     int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
     /* scale in 1/256 units, never enlarge (keeps pixel art crisp) */
     int sc = 256;
@@ -164,7 +168,7 @@ void ui_sprite_draw(ui_t *ui, const ui_sprite_t *s, int x, int y, int w, int h, 
 
 void ui_mon_token(ui_t *ui, int x, int y, int size, int national, int t1, int t2, bool shiny, bool egg, bool dim) {
     ui_sprite_t spr;
-    if (!egg && g_sprite_fn && g_sprite_fn(national, shiny, size, &spr)) {
+    if (!egg && g_sprite_fn && g_sprite_fn(national, 0, shiny, size, -1, &spr)) {
         uint16_t base = rgb_mix(type_color(t1), ui->th->panel, 176);
         if (dim) base = rgb_mix(base, ui->th->panel, 150);
         int r = size / 2 - 1;

@@ -40,8 +40,13 @@ WavPack with that prebuilt SDK rather than Buildroot's toolchain: its
 host compiler (and then fails on ARM assembly) when the SDK is not on
 `PATH`. `build.sh` checks both and puts `/opt/FunKey-sdk/bin` on `PATH`.
 
+    python3 tools/fetch_sprites.py  # optional: sprite pack (personal builds only)
     firmware/build.sh baseline      # unmodified upstream image (reference)
     firmware/build.sh pokeos        # image with PokéOS as default frontend
+
+When `assets/sprites/pokeos-sprites.pak` exists the PokéOS package installs it
+as `/usr/share/pokeos/sprites.pak`; otherwise the image shows type tokens. See
+assets/sprites/README.md (the pack is git-ignored and must not be published).
 
 What `build.sh` does:
 1. clones DrUm78/FunKey-OS `rg_nano` and checks out `384286a5e41ed160bc58bd3a3d5e22cfe1c5eb2e` (+ buildroot submodule `6f0a238a`) into `firmware/work/rgnano-os`;

@@ -45,9 +45,11 @@ Status markers are updated as each lands; anything not marked done is not done.
 1. Automatic save history (vault snapshot before launch + after return) and
    Adventure Journal (diff of save digests → entries, Journal screen). — done (host-tested: test_journal, test_ui flow 14; device untested)
 2. Pokémon Inspector (Hidden Power, shiny, IV/DV judge). — done (test_inspect; formulas checked against pret)
-3. Sprites read at runtime from the owner's own Gen III ROM (no art in the
-   repo): signature scan of front-pic/palette tables, LZ77, cache under
-   $POKEOS_DATA/sprites. — done (src/core/sprites.c; test_sprites + test_ui flow 15 on a
+3. Sprites — replaced on 2026-12-18 (D-028) by a bundled sprite pack built from
+   PokeAPI/sprites by tools/fetch_sprites.py (git-ignored assets/sprites/, installed as
+   /usr/share/pokeos/sprites.pak; SD-card PokeOS/sprites.pak overrides). Loader with
+   bounds-checked entries and fallbacks in src/core/sprites.c (test_sprites 147, test_ui
+   flow 15); Buddy plays the Emerald idle animation. Earlier ROM extraction — done then removed (src/core/sprites.c; test_sprites + test_ui flow 15 on a
    synthetic ROM layout; scanner verified on locally built pret Emerald, FireRed and Ruby
    (retail SHA-1s), table addresses equal to the .sym files, 411/411 species decoded;
    ROMs stay outside the repo. Device timing of the one-time cache build untested.)

@@ -401,27 +401,35 @@ int main(void) {
     CHECK_EQ(app.stack[app.depth - 1], SCR_JOURNAL);
     app_shutdown(&app); plat_quit();
 
-    /* 15. sprites come from a Gen III ROM in the library (synthetic tables) */
+    /* 15. sprites come from the sprite pack (synthetic; SD-card location) */
     {
         size_t len;
-        uint8_t *srom = spr_synth_rom(&len);
-        char rp[700], cp[700];
-        snprintf(rp, sizeof rp, "%s/Emerald.gba", roms[0]);
-        snprintf(cp, sizeof cp, "%s/sprites/gen3.bin", data);
-        CHECK_EQ(pk_write_file_atomic(rp, srom, len), 0);
-        free(srom);
-        run("down down a");                      /* Pokédex list */
+        uint8_t *pk = spk_synth_pack(386, 0, &len);
+        char pp[700];
+        snprintf(pp, sizeof pp, "%s/sprites.pak", data);
+        CHECK_EQ(pk_write_file_atomic(pp, pk, len), 0);
+        free(pk);
+        run("down down a");                      /* Pokédex list: icons */
         CHECK(app.sprites != NULL);
-        CHECK(pk_file_exists(cp));
         CHECK(ui_has_sprites());
-        int green = 0;                           /* icon palette 1, colour 1 */
-        for (int i = 0; i < FB_W * FB_H; i++) green += app.fb.px[i] == 0x07E0;
+        int green = 0;
+        for (int i = 0; i < FB_W * FB_H; i++) green += app.fb.px[i] == SPK_SYNTH_BODY;
         CHECK(green > 50);
+        ui_sprite_t spr;
+        CHECK(!ui_sprite_for(7, false, 64, &spr));   /* not in the pack: placeholder */
+        CHECK(ui_sprite_anim(3, 1, 64, &spr) && spr.fixed && spr.nframes == 3);
+        CHECK(ui_sprite_anim(4, 1, 64, &spr) && !spr.fixed);   /* still front */
         app_shutdown(&app); plat_quit();
         CHECK(!ui_has_sprites());
-        run("down down a");                      /* second start loads the cache */
-        CHECK(app.sprites != NULL);
+        uint8_t junk[100] = "PKSPAK1";               /* corrupt pack: placeholders, no crash */
+        CHECK_EQ(pk_write_file_atomic(pp, junk, sizeof junk), 0);
+        run("down down a");
+        CHECK(app.sprites == NULL);
+        CHECK(!ui_has_sprites());
         app_shutdown(&app); plat_quit();
+        pk = spk_synth_pack(386, 0, &len);
+        CHECK_EQ(pk_write_file_atomic(pp, pk, len), 0);
+        free(pk);
     }
 
     /* 16. Event Pokémon: writes off → refused, save unchanged; on → Aurora Ticket unlocked */

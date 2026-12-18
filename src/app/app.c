@@ -9,62 +9,50 @@
 #include "app/platform.h"
 #include "data/gen3_data.h"
 
-static const spr_set_t *g_sprites;
+static const spk_pack_t *g_sprites;
 
-static uint16_t bgr555_to_565(uint16_t c) {
-    int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
-    return (uint16_t)((r << 11) | (((g << 1) | (g >> 4)) << 5) | b);
-}
-
-static bool sprite_lookup(int national, bool shiny, int size, ui_sprite_t *out) {
-    if (!g_sprites || national < 1 || national > GEN3_NATIONAL_MAX) return false;
-    int s = gen3_national_to_internal[national];
-    if (s <= 0 || s >= SPR_SPECIES || !g_sprites->mon[s].present) return false;
-    const spr_mon_t *m = &g_sprites->mon[s];
-    bool icon = size < 40 && !shiny; /* icons have no shiny palette */
-    bool have_icon = false;
-    for (int i = 0; i < SPR_ICON_BYTES && !have_icon; i++) have_icon = m->icon[i] != 0;
-    if (icon && have_icon) {
-        out->tiles = m->icon;
-        out->w = out->h = 32;
-        for (int c = 0; c < 16; c++) out->pal[c] = bgr555_to_565(g_sprites->icon_pals[m->icon_pal][c]);
-    } else {
-        out->tiles = m->front;
-        out->w = out->h = 64;
-        for (int c = 0; c < 16; c++) out->pal[c] = bgr555_to_565(shiny ? m->shiny[c] : m->pal[c]);
-    }
+/* Sprite source for the UI: icons for small boxes, front pictures otherwise,
+ * animation frames when asked; spk_get applies the fallbacks. */
+static bool sprite_lookup(int national, int form, bool shiny, int size, int frame, ui_sprite_t *out) {
+    if (!g_sprites) return false;
+    spk_image_t im;
+    spk_kind_t kind = frame >= 0 ? SPK_ANIM : size < 40 && !shiny ? SPK_ICON : SPK_FRONT;
+    if (!spk_get(g_sprites, national, kind, form, shiny, frame, &im)) return false;
+    out->tiles = im.tiles;
+    out->w = im.w;
+    out->h = im.h;
+    memcpy(out->pal, im.pal, sizeof out->pal);
+    out->fixed = im.animated;
+    out->nframes = im.nframes;
+    out->delay_ms = im.delay_ms;
     return true;
 }
 
+/* First readable pack: $POKEOS_SPRITES, <data>/sprites.pak (SD card), then
+ * the copy installed in the firmware. */
 void app_load_sprites(app_t *a) {
-    if (a->sprites || (a->lib && a->sprites_tried_count == a->lib->count + 1)) return;
-    char dir[600], path[700];
-    snprintf(dir, sizeof dir, "%s/sprites", a->data_root);
-    snprintf(path, sizeof path, "%s/gen3.bin", dir);
-    spr_set_t *set = malloc(sizeof *set);
-    if (!set) return;
-    if (spr_load(set, path) != 0) {
-        bool built = false;
-        for (int i = 0; a->lib && i < a->lib->count && !built; i++) {
-            const lib_game_t *g = &a->lib->games[i];
-            if (!g->rom.entry || g->rom.entry->generation != 3) continue;
-            pk_mkdirs(dir);
-            built = spr_build_cache(g->path, path) == 0 && spr_load(set, path) == 0;
-            if (built) {
-                char m[120];
-                snprintf(m, sizeof m, "Pokémon pictures loaded from your %s.", g->rom.entry->title);
-                app_toast(a, m, false);
-            }
+    if (a->sprites || a->sprites_tried) return;
+    a->sprites_tried = true;
+    char sd[700];
+    snprintf(sd, sizeof sd, "%s/sprites.pak", a->data_root);
+    const char *paths[] = {getenv("POKEOS_SPRITES"), sd, POKEOS_SPRITE_PACK};
+    for (size_t i = 0; i < sizeof paths / sizeof paths[0]; i++) {
+        if (!paths[i] || !paths[i][0] || !pk_file_exists(paths[i])) continue;
+        spk_pack_t *p = calloc(1, sizeof *p);
+        char err[160];
+        if (!p) return;
+        if (spk_load(p, paths[i], err, sizeof err) != 0) {
+            pk_log("sprites: %s: %s", paths[i], err);
+            free(p);
+            continue;
         }
-        if (!built) {
-            free(set);
-            a->sprites_tried_count = a->lib ? a->lib->count + 1 : 0; /* retry when the library changes */
-            return;
-        }
+        pk_log("sprites: %s (%s): %d images, %d rejected", paths[i], p->source, p->n, p->dropped);
+        a->sprites = p;
+        g_sprites = p;
+        ui_set_sprite_source(sprite_lookup);
+        return;
     }
-    a->sprites = set;
-    g_sprites = set;
-    ui_set_sprite_source(sprite_lookup);
+    pk_log("sprites: no sprite pack found; using placeholders");
 }
 
 void app_rescan(app_t *a) {
@@ -124,6 +112,7 @@ void app_shutdown(app_t *a) {
     free(a->lib);
     a->lib = NULL;
     if (a->sprites && g_sprites == a->sprites) { g_sprites = NULL; ui_set_sprite_source(NULL); }
+    if (a->sprites) spk_free(a->sprites);
     free(a->sprites);
     a->sprites = NULL;
 }

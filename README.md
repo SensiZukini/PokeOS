@@ -10,7 +10,9 @@ An unofficial, Pokémon-focused launcher and save-management layer for the
 * **PICO HOME** – storage for Pokémon outside any game save, with journaled,
   backed-up, verified transfers that survive power loss.
 
-PokéOS ships **no games, BIOS or copyrighted game artwork**. Saves are
+PokéOS ships **no games or BIOS**, and the repository contains no game
+artwork: Pokémon sprites are fetched into a local, git-ignored pack by
+`tools/fetch_sprites.py` for personal builds (see assets/sprites/README.md). Saves are
 read-only until you enable *Save writes* in Settings.
 
 Status: development preview. Nothing has been tested on real RG Nano

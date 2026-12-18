@@ -1,109 +1,58 @@
+/* Synthetic sprite packs: see sprites_synth.h. */
 #include "core/sprites_synth.h"
 
 #include <stdlib.h>
 #include <string.h>
 
 #include "core/sprites.h"
-#include "core/util.h"
 
-#define LEN (1u << 20)
-#define PTR(off) (0x08000000u + (uint32_t)(off))
-
-/* Literal-only LZ77 stream (valid for the GBA BIOS decoder). */
-static size_t lz_literal(uint8_t *dst, const uint8_t *src, size_t n) {
-    size_t o = 0;
-    dst[o++] = 0x10;
-    dst[o++] = (uint8_t)n;
-    dst[o++] = (uint8_t)(n >> 8);
-    dst[o++] = (uint8_t)(n >> 16);
-    for (size_t i = 0; i < n; i += 8) {
-        dst[o++] = 0;
-        for (size_t k = i; k < i + 8 && k < n; k++) dst[o++] = src[k];
-    }
-    return (o + 3) & ~(size_t)3;
-}
-
-static void put_px(uint8_t *tiles, int w, int x, int y, int c) {
-    int tile = (y >> 3) * (w >> 3) + (x >> 3);
-    uint8_t *b = &tiles[tile * 32 + (y & 7) * 4 + ((x & 7) >> 1)];
-    *b = (x & 1) ? (uint8_t)((*b & 0x0F) | (c << 4)) : (uint8_t)((*b & 0xF0) | c);
-}
-
-static void disc(uint8_t *tiles, int w, int cx, int cy, int r) {
-    for (int y = 0; y < w; y++)
+/* w x h 4bpp tiles with a disc of colour idx, shifted by dy. */
+static uint8_t *disc(int w, int h, int idx, int dy) {
+    uint8_t *t = calloc((size_t)w * h / 2, 1);
+    if (!t) return NULL;
+    int cx = w / 2, cy = h / 2 + dy, r = w / 2 - 2;
+    for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
-            int d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-            if (d <= r * r) put_px(tiles, w, x, y, d >= (r - 2) * (r - 2) ? 2 : 1);
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+            int tile = (y >> 3) * (w >> 3) + (x >> 3);
+            uint8_t *b = &t[tile * 32 + (y & 7) * 4 + ((x & 7) >> 1)];
+            *b |= (uint8_t)(idx << ((x & 1) * 4));
         }
+    return t;
 }
 
-uint8_t *spr_synth_rom(size_t *len) {
-    uint8_t *r = calloc(1, LEN);
-    if (!r) return NULL;
-    /* header: logo start bytes, title, code, fixed value, checksum */
-    static const uint8_t logo[4] = {0x24, 0xFF, 0xAE, 0x51};
-    memcpy(r + 4, logo, 4);
-    memcpy(r + 0xA0, "SYNTH SPRITE", 12);
-    memcpy(r + 0xAC, "BPEE", 4);
-    memcpy(r + 0xB0, "01", 2);
-    r[0xB2] = 0x96;
-    uint8_t chk = 0;
-    for (int i = 0xA0; i <= 0xBC; i++) chk = (uint8_t)(chk - r[i]);
-    r[0xBD] = (uint8_t)(chk - 0x19);
-
-    size_t o = 0x1000;
-    /* four shared pictures of different sizes */
-    uint32_t pics[4];
-    for (int k = 0; k < 4; k++) {
-        uint8_t t[SPR_FRONT_BYTES] = {0};
-        disc(t, 64, 32, 36, 10 + k * 6);
-        pics[k] = PTR(o);
-        o += lz_literal(r + o, t, sizeof t);
+uint8_t *spk_synth_pack(int max_national, unsigned flags, size_t *len) {
+    int cap = max_national * 8 + 16, n = 0;
+    spk_build_item_t *it = calloc((size_t)cap, sizeof *it);
+    if (!it) return NULL;
+#define ADD(nat, kind_, form_, shiny_, frame_, nfr, w, h, idx, dy, c1)                                   \
+    do {                                                                                                 \
+        spk_build_item_t *x = &it[n++];                                                                  \
+        x->e = (spk_entry_t){(uint16_t)(nat), kind_, form_, shiny_, frame_, nfr, 12, (w) / 8, (h) / 8, 0, 0}; \
+        x->tiles = disc(w, h, idx, dy);                                                                  \
+        x->pal[1] = c1;                                                                                  \
+        x->pal[2] = SPK_SYNTH_ANIM;                                                                      \
+        x->pal[3] = (uint16_t)(nat);                                                                     \
+    } while (0)
+    for (int s = 1; s <= max_national; s++) {
+        if (s == 7) continue;
+        if (!(flags & SPK_SYNTH_NO_FRONTS)) {
+            ADD(s, SPK_FRONT, 0, 0, 0, 1, 32, 32, 1, 0, SPK_SYNTH_BODY);
+            if (s % 2 == 0) ADD(s, SPK_FRONT, 0, 1, 0, 1, 32, 32, 1, 0, SPK_SYNTH_SHINY);
+        }
+        if (!(flags & SPK_SYNTH_NO_ICONS)) ADD(s, SPK_ICON, 0, 0, 0, 1, 16, 16, 1, 0, SPK_SYNTH_BODY);
+        if (s % 3 == 0) {
+            int nf = flags & SPK_SYNTH_DROP_FRAME ? 2 : 3;
+            for (int f = 0; f < nf; f++) ADD(s, SPK_ANIM, 0, 0, f, 3, 32, 32, f ? 2 : 1, f - 1, SPK_SYNTH_BODY);
+        }
+        if (s == 201)
+            for (int form = 1; form <= 3; form++) ADD(s, SPK_FRONT, form, 0, 0, 1, 32, 32, 3, 0, SPK_SYNTH_BODY);
     }
-    uint8_t icon[1024] = {0};
-    disc(icon, 32, 16, 18, 11);
-    uint32_t icon_ptr = PTR(o);
-    memcpy(r + o, icon, sizeof icon);
-    o += sizeof icon;
-    /* per-species palettes (normal + shiny) */
-    uint32_t pal[SPR_TABLE_LEN], shiny[SPR_TABLE_LEN];
-    for (int s = 0; s < SPR_TABLE_LEN; s++) {
-        uint8_t p[32] = {0};
-        wr16(p + 2, spr_synth_color(s));
-        wr16(p + 4, 0x0000);
-        pal[s] = PTR(o);
-        o += lz_literal(r + o, p, 32);
-        wr16(p + 2, (uint16_t)(spr_synth_color(s) ^ 0x7FFF));
-        shiny[s] = PTR(o);
-        o += lz_literal(r + o, p, 32);
-    }
-    uint32_t ipal[SPR_ICON_PALS];
-    for (int i = 0; i < SPR_ICON_PALS; i++) {
-        ipal[i] = PTR(o);
-        wr16(r + o + 2, (uint16_t)(0x001F << (i % 3 * 5)));
-        o += 32;
-    }
-    /* front table, then shiny table, then back + palette tables adjacent */
-    size_t front = o; o += SPR_TABLE_LEN * 8;
-    size_t sh = o; o += SPR_TABLE_LEN * 8;
-    size_t back = o; o += SPR_TABLE_LEN * 8;
-    size_t pt = o; o += SPR_TABLE_LEN * 8;
-    for (int s = 0; s < SPR_TABLE_LEN; s++) {
-        wr32(r + front + s * 8, pics[s % 4]); wr16(r + front + s * 8 + 4, 0x800); wr16(r + front + s * 8 + 6, (uint16_t)s);
-        wr32(r + back + s * 8, pics[3 - s % 4]); wr16(r + back + s * 8 + 4, 0x800); wr16(r + back + s * 8 + 6, (uint16_t)s);
-        wr32(r + pt + s * 8, pal[s]); wr16(r + pt + s * 8 + 4, (uint16_t)s);
-        wr32(r + sh + s * 8, shiny[s]); wr16(r + sh + s * 8 + 4, (uint16_t)(500 + s));
-    }
-    /* icon pointer table, u8 palette indices, icon palette table */
-    o += 0x100;
-    size_t it = o; o += SPR_TABLE_LEN * 4;
-    size_t ix = o; o += SPR_TABLE_LEN;
-    size_t ip = o;
-    for (int s = 0; s < SPR_TABLE_LEN; s++) {
-        wr32(r + it + s * 4, icon_ptr);
-        r[ix + s] = (uint8_t)(s % SPR_ICON_PALS);
-    }
-    for (int i = 0; i < SPR_ICON_PALS; i++) { wr32(r + ip + i * 8, ipal[i]); wr16(r + ip + i * 8 + 4, (uint16_t)(56000 + i)); }
-    *len = LEN;
-    return r;
+    size_t need = spk_build(it, n, "synthetic test pack", NULL, 0);
+    uint8_t *buf = malloc(need);
+    if (buf) spk_build(it, n, "synthetic test pack", buf, need);
+    for (int i = 0; i < n; i++) free((void *)it[i].tiles);
+    free(it);
+    if (len) *len = buf ? need : 0;
+    return buf;
 }

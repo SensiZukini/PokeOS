@@ -13,9 +13,14 @@ unless the owner asks (they chose private on 2026-12-17).
 ## Non-negotiable rules
 - Never flash, format or repartition a physical drive without the user's
   explicit selection and approval. Builds produce image files only.
-- No commercial ROMs, BIOS, keys or copyrighted game art in the repo,
-  tests or images. Tests use synthetic fixtures (`core/gen3_synth.c`, header-only ROM stubs).
-  Never use personal saves in CI.
+- No commercial ROMs, BIOS, keys or copyrighted game art in the repo or
+  tests. Tests use synthetic fixtures (`core/gen3_synth.c`, `core/sprites_synth.c`,
+  header-only ROM stubs). Never use personal saves in CI.
+- Pokémon sprites (owner's decision 2026-12-18, DECISIONS D-028): the sprite
+  pack is built locally by `tools/fetch_sprites.py` from PokeAPI/sprites into
+  git-ignored `assets/sprites/` and installed into the owner's personal
+  firmware images. Never commit the pack or its cache, never put real sprites
+  in docs/screenshots, and never publish an image that contains them.
 - Saves are read-only by default. Writes only for adapters whose capability
   is EXPERIMENTAL/VERIFIED, only with the user setting enabled, always via
   the journaled transaction path in `core/home.c` (backup → stage → verify).
@@ -42,5 +47,6 @@ unless the owner asks (they chose private on 2026-12-17).
     make && make test            # host build with ASan/UBSan + tests
     make arm                     # cross build (FunKey SDK at /opt/FunKey-sdk-2.3.0)
     make arm-test                # core tests as ARM binaries under qemu-arm
+    python3 tools/fetch_sprites.py  # sprite pack -> assets/sprites (git-ignored)
     ./tools/render_screenshots.sh docs/screenshots
     firmware/build.sh pokeos     # full SD image (hours on first run)

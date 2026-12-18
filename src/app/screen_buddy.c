@@ -192,12 +192,30 @@ static void heart(fb_t *fb, int x, int y, uint16_t c) {
     fb_pattern(fb, x, y, p, 6, 1, c);
 }
 
-/* The buddy itself: sprite from the user's ROM, otherwise the type token. */
-static void draw_mon(app_t *a, int x, int y, int size, bool dim) {
+/* The buddy itself: an animation frame from the sprite pack while awake
+ * (frame times from the pack), the still picture, or the placeholder token.
+ * Returns true when a real animation is playing. */
+static bool draw_mon(app_t *a, int x, int y, int size, bool dim, bool animate) {
     const gen3_species_info_t *si = &gen3_species[gen3_national_to_internal[a->buddy.species]];
     ui_sprite_t spr;
+    if (animate && ui_sprite_anim(a->buddy.species, 0, size, &spr) && spr.nframes > 1) {
+        int total = 0, delay[16];
+        int nf = spr.nframes < 16 ? spr.nframes : 16;
+        for (int f = 0; f < nf; f++) {
+            ui_sprite_t fr;
+            delay[f] = ui_sprite_anim(a->buddy.species, f, size, &fr) && fr.delay_ms > 0 ? fr.delay_ms : 100;
+            total += delay[f];
+        }
+        int t = (int)(a->now_ms % (unsigned)total), f = 0;
+        while (f < nf - 1 && t >= delay[f]) t -= delay[f++];
+        if (ui_sprite_anim(a->buddy.species, f, size, &spr)) {
+            ui_sprite_draw(&a->ui, &spr, x, y, size, size, dim);
+            return true;
+        }
+    }
     if (ui_sprite_for(a->buddy.species, false, size, &spr)) ui_sprite_draw(&a->ui, &spr, x, y, size, size, dim);
     else ui_mon_token(&a->ui, x + size / 8, y + size / 8, size * 3 / 4, a->buddy.species, si->types[0], si->types[1], false, false, dim);
+    return false;
 }
 
 static void draw_choose(app_t *a) {
@@ -255,8 +273,11 @@ void buddy_draw(app_t *a) {
     fb_round(ui->fb, sx, sy + sh - 16, sw, 16, 8, grass);
     fb_blend(ui->fb, FB_W / 2 - 28, sy + sh - 18, 56, 6, rgb(0, 0, 0), 60);
     buddy_mood_t md = buddy_mood(b);
-    int bob = b->asleep ? 0 : (md >= BMOOD_HAPPY ? (int)(phase % 2) * 3 : (int)(phase / 2 % 2));
-    draw_mon(a, FB_W / 2 - 32, sy + 12 - bob, 64, b->asleep);
+    bool animate = a->cfg.animations && !b->asleep;
+    ui_sprite_t probe;
+    bool has_anim = animate && ui_sprite_anim(b->species, 0, 64, &probe) && probe.nframes > 1;
+    int bob = b->asleep || has_anim ? 0 : (md >= BMOOD_HAPPY ? (int)(phase % 2) * 3 : (int)(phase / 2 % 2));
+    draw_mon(a, FB_W / 2 - 32, sy + 12 - bob, 64, b->asleep, animate);
     if (b->asleep) {
         int z = (int)(phase % 3);
         font_draw(ui->fb, &font_body, FB_W / 2 + 30, sy + 22 - z * 4, "z", rgb(240, 240, 255));

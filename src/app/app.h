@@ -77,17 +77,19 @@ typedef struct app {
     int dex_selected;
     int gameinfo_index;
     bool home_visited;
-    spr_set_t *sprites;      /* from the user's own Gen III ROM, or NULL */
+    spk_pack_t *sprites;     /* bundled sprite pack, or NULL (placeholders) */
     bool pico_reload;        /* PICO HOME cells changed elsewhere */
     int events_game;         /* library index for the Event Pokémon screen */
-    int sprites_tried_count; /* library size when a build last failed */
+    bool sprites_tried;      /* pack lookup done (found or not) */
     buddy_t buddy;           /* Pokémon Buddy (data/buddy.ini) */
     bool buddy_loaded;
     bool anim;               /* current screen wants periodic redraws */
 } app_t;
 
-/* Loads the sprite cache, building it from a Gen III ROM in the library if
- * needed. Safe to call repeatedly. */
+#ifndef POKEOS_SPRITE_PACK
+#define POKEOS_SPRITE_PACK "/usr/share/pokeos/sprites.pak"
+#endif
+/* Loads the sprite pack once (see app.c for the search order). */
 void app_load_sprites(app_t *a);
 void app_init(app_t *a, const char *data_root, const char *const *rom_dirs, int n_rom_dirs, const char *picoarch_home);
 void app_shutdown(app_t *a);

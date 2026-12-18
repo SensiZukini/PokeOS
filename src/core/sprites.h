@@ -1,10 +1,14 @@
-/* Pokémon sprites read from the user's own Gen III ROM.
+/* Pokémon sprite pack (built by tools/fetch_sprites.py from PokeAPI/sprites).
  *
- * PokéOS ships no game art. When a Gen III cartridge dump is in the library,
- * the front pictures, icons and palettes are located by structure (not by
- * fixed address), decompressed and cached on the SD card so the UI can draw
- * real sprites instead of coloured tokens. Without a ROM the cache does not
- * exist and the UI keeps its tokens.
+ * The pack is a single file of 16-colour 4bpp tiled images: Gen III fronts,
+ * shiny fronts, icons, Unown forms and short idle animations for #1-386.
+ * It is installed in the firmware (/usr/share/pokeos/sprites.pak) or put on
+ * the SD card; it is never in the repository.  Every entry is bounds-checked
+ * at load time; lookups fall back (form -> default form, shiny -> normal,
+ * animation -> still, front <-> icon) and report false when nothing fits, so
+ * the UI draws its placeholder token instead.
+ *
+ * File layout (little endian): see tools/fetch_sprites.py.
  */
 #ifndef POKEOS_SPRITES_H
 #define POKEOS_SPRITES_H
@@ -12,46 +16,64 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define SPR_SPECIES 412          /* internal species ids 0..411 */
-#define SPR_TABLE_LEN 440        /* entries in the game's per-species tables */
-#define SPR_FRONT_BYTES 2048     /* 64x64 4bpp */
-#define SPR_ICON_BYTES 512       /* 32x32 4bpp, first animation frame */
-#define SPR_ICON_PALS 6
+#define SPK_MAGIC "PKSPAK1"
+#define SPK_HEADER 64
+#define SPK_ENTRY 16
+#define SPK_NATIONAL_MAX 386
+#define SPK_MAX_DIM8 12            /* 96 px */
+#define SPK_MAX_FILE (32u << 20)
+
+typedef enum { SPK_FRONT = 0, SPK_ICON = 1, SPK_ANIM = 2 } spk_kind_t;
 
 typedef struct {
-    uint32_t front_table, back_table, pal_table, shiny_table;
-    uint32_t icon_table, icon_index, icon_pal_table; /* ROM offsets */
-} spr_tables_t;
+    uint16_t national;
+    uint8_t kind, form, shiny, frame, nframes, delay10, w8, h8;
+    uint16_t pal;
+    uint32_t pix;
+} spk_entry_t;
 
 typedef struct {
-    bool present;
-    uint8_t icon_pal;                   /* 0..5 */
-    uint8_t front[SPR_FRONT_BYTES];     /* 64x64, 4bpp GBA tiles */
-    uint8_t icon[SPR_ICON_BYTES];
-    uint16_t pal[16], shiny[16];        /* GBA BGR555 */
-} spr_mon_t;
+    uint8_t *file;                 /* whole file; pixels point into it */
+    size_t len;
+    spk_entry_t *e;                /* valid entries only, file order */
+    int n;
+    int dropped;                   /* entries rejected by validation */
+    const uint16_t *pals;          /* n_pals x 16, RGB565 (aligned copy) */
+    uint16_t *pal_store;
+    uint32_t n_pals;
+    const uint8_t *pix;
+    uint32_t pix_len;
+    int first[SPK_NATIONAL_MAX + 2]; /* index of first entry per species, n if none */
+    char source[48];
+} spk_pack_t;
 
 typedef struct {
-    char code[5];                       /* game code of the source ROM */
-    uint16_t icon_pals[SPR_ICON_PALS][16];
-    spr_mon_t mon[SPR_SPECIES];
-} spr_set_t;
+    const uint8_t *tiles;          /* 4bpp tiles, w/8 * h/8 * 32 bytes */
+    int w, h;
+    const uint16_t *pal;           /* 16 colours, index 0 transparent */
+    int nframes, delay_ms;         /* animation info (1 / 0 for stills) */
+    bool animated;
+} spk_image_t;
 
-/* GBA BIOS LZ77 (type 0x10). Returns bytes written or -1 on malformed input. */
-long spr_lz77(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_cap);
+/* Parses a pack held in memory (takes ownership of buf on success and on
+ * failure). Returns 0, or -1 with err set; on -1 the pack is empty. */
+int spk_parse(spk_pack_t *p, uint8_t *buf, size_t len, char *err, size_t errlen);
+int spk_load(spk_pack_t *p, const char *path, char *err, size_t errlen);
+void spk_free(spk_pack_t *p);
 
-/* Locate the tables in a ROM image. 0 on success. */
-int spr_scan(const uint8_t *rom, size_t len, spr_tables_t *t);
+/* Looks up an image with fallbacks.  kind SPK_ANIM with frame f returns
+ * that frame (modulo the frame count) or the still front if the species has
+ * no animation.  Returns false if nothing at all exists for the species. */
+bool spk_get(const spk_pack_t *p, int national, spk_kind_t kind, int form, bool shiny, int frame,
+             spk_image_t *out);
 
-/* Decode every species into set. 0 on success (at least 386 species present). */
-int spr_extract(const uint8_t *rom, size_t len, spr_set_t *set);
-
-/* Cache file I/O (atomic write). */
-int spr_save(const spr_set_t *set, const char *path);
-int spr_load(spr_set_t *set, const char *path);
-
-/* Build <cache_path> from rom_path if the cache is missing. 0 if cache ready. */
-int spr_build_cache(const char *rom_path, const char *cache_path);
+/* Writes a pack image to buf (for tests and tools); returns bytes needed. */
+typedef struct {
+    spk_entry_t e;
+    const uint8_t *tiles;          /* w8*h8*32 bytes */
+    uint16_t pal[16];
+} spk_build_item_t;
+size_t spk_build(const spk_build_item_t *items, int n, const char *source, uint8_t *buf, size_t cap);
 
 /* Pixel (colour index 0..15) at x,y of a 4bpp tiled image w pixels wide. */
 static inline int spr_px(const uint8_t *tiles, int w, int x, int y) {
